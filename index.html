@@ -59,7 +59,7 @@
                     <i data-lucide="warehouse" class="w-4 h-4 text-brand-700"></i>
                     <label for="warehouse-selector" class="text-xs font-bold text-brand-900 uppercase hidden sm:inline">Bodega:</label>
                     <select id="warehouse-selector" onchange="changeWarehouse(this.value)" class="bg-transparent text-xs font-bold text-brand-800 outline-none cursor-pointer pr-1">
-                        <option value="GENERAL">Bodega Principal</option>
+                        <option value="GENERAL">Bodega VD201</option>
                         <option value="GR201">Bodega GR201</option>
                         <option value="GR203">Bodega GR203</option>
                     </select>
@@ -93,7 +93,7 @@
         <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
                 <div>
-                    <p id="kpi-total-label" class="text-xs font-medium text-slate-500 uppercase tracking-wider">Despachos (Principal)</p>
+                    <p id="kpi-total-label" class="text-xs font-medium text-slate-500 uppercase tracking-wider">Despachos (VD201)</p>
                     <p id="kpi-total" class="text-2xl font-bold text-slate-900 mt-1">0</p>
                 </div>
                 <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -163,7 +163,7 @@
                                 <input type="text" id="dispatch-id" placeholder="Ej. DSP-1045" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Responsable (<span id="form-warehouse-label">Principal</span>) *</label>
+                                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Responsable (<span id="form-warehouse-label">VD201</span>) *</label>
                                 <select id="dispatch-operator" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none transition-all">
                                     <!-- Opciones dinámicas según la bodega seleccionada -->
                                 </select>
@@ -369,10 +369,30 @@
                     </div>
                 </div>
 
+                <!-- Ranking de Colaboración por Responsable -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                                <i data-lucide="award" class="w-5 h-5 text-amber-500"></i>
+                                Ranking de Colaboración por Responsable
+                            </h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Despachos atendidos, participación (%) y tiempo promedio por colaborador en esta bodega</p>
+                        </div>
+                        <span id="top-operator-badge" class="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                            <i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i>
+                            <span>Líder: --</span>
+                        </span>
+                    </div>
+                    <div id="operators-ranking-container" class="space-y-3">
+                        <!-- Barras dinámicas por responsable -->
+                    </div>
+                </div>
+
                 <!-- Tabla de Historial Reciente -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                     <div class="p-5 border-b border-slate-100 flex items-center justify-between">
-                        <h3 class="font-semibold text-slate-800 text-sm">Historial de Despachos — <span id="table-warehouse-title" class="text-brand-600">Bodega Principal</span></h3>
+                        <h3 class="font-semibold text-slate-800 text-sm">Historial de Despachos — <span id="table-warehouse-title" class="text-brand-600">Bodega VD201</span></h3>
                         <button onclick="clearAllData()" class="text-xs text-red-500 hover:text-red-700 font-medium">Limpiar bodega</button>
                     </div>
                     <div class="overflow-x-auto max-h-72">
@@ -451,7 +471,7 @@
 
                     <div class="relative">
                         <pre id="apps-script-code" class="bg-slate-900 text-slate-100 p-3.5 rounded-xl text-xs font-mono overflow-x-auto leading-relaxed">function getOrCreateWarehouseSheet(ss, warehouseName) {
-  var sheetName = warehouseName || "Bodega Principal";
+  var sheetName = warehouseName || "Bodega VD201";
   var sheet = ss.getSheetByName(sheetName);
   if (!sheet) {
     sheet = ss.insertSheet(sheetName);
@@ -465,7 +485,7 @@
 function doPost(e) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var data = JSON.parse(e.postData.contents);
-  var warehouseName = data.warehouseName || "Bodega Principal";
+  var warehouseName = data.warehouseName || "Bodega VD201";
   var sheet = getOrCreateWarehouseSheet(ss, warehouseName);
   
   sheet.appendRow([
@@ -490,8 +510,8 @@ function doPost(e) {
 
 function doGet(e) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var warehouseName = (e && e.parameter && e.parameter.warehouseName) ? e.parameter.warehouseName : "Bodega Principal";
-  var sheet = ss.getSheetByName(warehouseName);
+  var warehouseName = (e && e.parameter && e.parameter.warehouseName) ? e.parameter.warehouseName : "Bodega VD201";
+  var sheet = ss.getSheetByName(warehouseName) || (warehouseName === "Bodega VD201" ? ss.getSheetByName("Bodega Principal") : null);
   if (!sheet) {
     return ContentService.createTextOutput(JSON.stringify([]))
       .setMimeType(ContentService.MimeType.JSON);
@@ -559,8 +579,8 @@ function doGet(e) {
         const WAREHOUSES = {
             GENERAL: {
                 code: 'GENERAL',
-                name: 'Bodega Principal',
-                shortName: 'Principal',
+                name: 'Bodega VD201',
+                shortName: 'VD201',
                 operators: ['Daniel Sevilla', 'Jorge Palma', 'George Bedoya']
             },
             GR201: {
@@ -588,7 +608,7 @@ function doGet(e) {
         // Migrar registros antiguos si existen
         const legacyDispatches = JSON.parse(localStorage.getItem('logitime_dispatches'));
         if (legacyDispatches && legacyDispatches.length > 0 && allDispatches.length === 0) {
-            allDispatches = legacyDispatches.map(d => ({ ...d, warehouse: d.warehouse || 'GENERAL', warehouseName: d.warehouseName || 'Bodega Principal' }));
+            allDispatches = legacyDispatches.map(d => ({ ...d, warehouse: d.warehouse || 'GENERAL', warehouseName: 'Bodega VD201' }));
             localStorage.setItem('logitime_dispatches_v2', JSON.stringify(allDispatches));
         }
 
@@ -623,10 +643,11 @@ function doGet(e) {
             const opSelect = document.getElementById('dispatch-operator');
             opSelect.innerHTML = wh.operators.map(op => `<option value="${op}">${op}</option>`).join('');
 
+            // Refrescar inmediatamente la vista local para limpiar gráficos/tabla de la bodega anterior
+            refreshUI();
+
             if (webhookUrl) {
                 syncWithGoogleSheets(false);
-            } else {
-                refreshUI();
             }
             showToast(`Cambiado a ${wh.name}`, 'info');
         }
@@ -1068,8 +1089,82 @@ function doGet(e) {
         // ==========================================
         function refreshUI() {
             updateKPIs();
+            renderOperatorRanking();
             renderTable();
             renderChart();
+        }
+
+        function renderOperatorRanking() {
+            const container = document.getElementById('operators-ranking-container');
+            const leaderBadge = document.getElementById('top-operator-badge');
+            if (!container || !leaderBadge) return;
+
+            const activeList = getActiveDispatches();
+            const wh = WAREHOUSES[currentWarehouse];
+            const totalDispatches = activeList.length;
+
+            // Combinar los responsables oficiales de la bodega + cualquiera que venga de Sheets
+            const operatorNames = [...wh.operators];
+            activeList.forEach(d => {
+                if (d.operator && !operatorNames.includes(d.operator)) {
+                    operatorNames.push(d.operator);
+                }
+            });
+
+            const stats = operatorNames.map(name => {
+                const items = activeList.filter(d => d.operator === name);
+                const count = items.length;
+                const avgMin = count > 0 ? Math.round(items.reduce((acc, i) => acc + i.duration, 0) / count) : 0;
+                const totalKg = items.reduce((acc, i) => acc + (i.weightKg || 0), 0);
+                const pct = totalDispatches > 0 ? Math.round((count / totalDispatches) * 100) : 0;
+                return { name, count, avgMin, totalKg, pct };
+            });
+
+            // Ordenar de mayor a menor cantidad de despachos
+            stats.sort((a, b) => b.count - a.count || a.avgMin - b.avgMin);
+
+            if (totalDispatches === 0 || stats[0].count === 0) {
+                leaderBadge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Líder: Sin registros</span>`;
+                container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Aún no hay despachos registrados para calcular el ranking en ${wh.name}.</p>`;
+                lucide.createIcons();
+                return;
+            }
+
+            const top = stats[0];
+            leaderBadge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Mayor colaboración: ${top.name} (${top.count})</span>`;
+
+            container.innerHTML = stats.map((op, idx) => {
+                const isFirst = idx === 0 && op.count > 0;
+                const barColor = isFirst ? 'bg-amber-500' : (op.count > 0 ? 'bg-brand-600' : 'bg-slate-200');
+                const cardBorder = isFirst ? 'border-amber-200 bg-amber-50/30' : 'border-slate-100 bg-slate-50/50';
+                const weightText = op.totalKg >= 1000 ? `${(op.totalKg / 1000).toFixed(2)} Ton` : `${op.totalKg.toLocaleString('es-EC')} Kg`;
+
+                return `
+                    <div class="p-3 rounded-xl border ${cardBorder} transition-all">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-1.5">
+                            <div class="flex items-center gap-2">
+                                <span class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${isFirst ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-700'}">
+                                    ${idx + 1}
+                                </span>
+                                <span class="font-bold text-slate-800">${op.name}</span>
+                                ${isFirst ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">★ Top Colaborador</span>' : ''}
+                            </div>
+                            <div class="flex items-center gap-3 text-slate-600">
+                                <span><strong>${op.count}</strong> despachos (${op.pct}%)</span>
+                                <span class="text-slate-300">|</span>
+                                <span>Prom: <strong>${op.avgMin} min</strong></span>
+                                <span class="text-slate-300 hidden sm:inline">|</span>
+                                <span class="hidden sm:inline">Carga: <strong>${weightText}</strong></span>
+                            </div>
+                        </div>
+                        <div class="w-full bg-slate-200/70 h-2 rounded-full overflow-hidden">
+                            <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${op.pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
         }
 
         function updateKPIs() {
@@ -1360,7 +1455,15 @@ function doGet(e) {
                 if (response.ok) {
                     const sheetRecords = await response.json();
                     if (Array.isArray(sheetRecords)) {
-                        const normalized = sheetRecords.map(rec => {
+                        // Filtrar estrictamente por bodega (y por responsables de esa bodega si el script antiguo no envió warehouseName)
+                        const validForWarehouse = sheetRecords.filter(rec => {
+                            if (rec.warehouseName) {
+                                return rec.warehouseName === wh.name || (wh.code === 'GENERAL' && rec.warehouseName === 'Bodega Principal');
+                            }
+                            return wh.operators.includes(rec.operator);
+                        });
+
+                        const normalized = validForWarehouse.map(rec => {
                             const start = cleanTimeString(rec.startTime);
                             const end = cleanTimeString(rec.endTime);
                             const parsedHour = parseInt(start.split(':')[0], 10);
@@ -1405,10 +1508,10 @@ function doGet(e) {
         function loadDemoData(notify = true) {
             const today = new Date().toLocaleDateString('es-EC');
             const demoRecords = [
-                // Bodega Principal
-                { id: 'DSP-201', warehouse: 'GENERAL', warehouseName: 'Bodega Principal', client: 'Corporación Favorita', operator: 'Daniel Sevilla', notes: '', date: today, startTime: '08:15', endTime: '08:30', hourSlot: 8, duration: 15, weightLabel: '850 Kg', weightKg: 850, weightTon: 0.85, status: 'En Rango (OK)', synced: false },
-                { id: 'DSP-202', warehouse: 'GENERAL', warehouseName: 'Bodega Principal', client: 'Almacenes Tía', operator: 'Jorge Palma', notes: 'Revisión de sello de seguridad', date: today, startTime: '10:10', endTime: '10:35', hourSlot: 10, duration: 25, weightLabel: '1.5 Ton', weightKg: 1500, weightTon: 1.5, status: 'En Rango (OK)', synced: false },
-                { id: 'DSP-203', warehouse: 'GENERAL', warehouseName: 'Bodega Principal', client: 'Distribuidora del Pacífico', operator: 'George Bedoya', notes: 'Demora por espera de transporte', date: today, startTime: '10:20', endTime: '12:35', hourSlot: 10, duration: 135, weightLabel: '8.5 Ton', weightKg: 8500, weightTon: 8.5, status: 'Exceso (+15m)', synced: false },
+                // Bodega VD201
+                { id: 'DSP-201', warehouse: 'GENERAL', warehouseName: 'Bodega VD201', client: 'Corporación Favorita', operator: 'Daniel Sevilla', notes: '', date: today, startTime: '08:15', endTime: '08:30', hourSlot: 8, duration: 15, weightLabel: '850 Kg', weightKg: 850, weightTon: 0.85, status: 'En Rango (OK)', synced: false },
+                { id: 'DSP-202', warehouse: 'GENERAL', warehouseName: 'Bodega VD201', client: 'Almacenes Tía', operator: 'Jorge Palma', notes: 'Revisión de sello de seguridad', date: today, startTime: '10:10', endTime: '10:35', hourSlot: 10, duration: 25, weightLabel: '1.5 Ton', weightKg: 1500, weightTon: 1.5, status: 'En Rango (OK)', synced: false },
+                { id: 'DSP-203', warehouse: 'GENERAL', warehouseName: 'Bodega VD201', client: 'Distribuidora del Pacífico', operator: 'George Bedoya', notes: 'Demora por espera de transporte', date: today, startTime: '10:20', endTime: '12:35', hourSlot: 10, duration: 135, weightLabel: '8.5 Ton', weightKg: 8500, weightTon: 8.5, status: 'Exceso (+15m)', synced: false },
                 // Bodega GR201
                 { id: 'GR201-01', warehouse: 'GR201', warehouseName: 'Bodega GR201', client: 'Comercial El Rosado', operator: 'Willy Villamar', notes: '', date: today, startTime: '09:00', endTime: '09:35', hourSlot: 9, duration: 35, weightLabel: '2.4 Ton', weightKg: 2400, weightTon: 2.4, status: 'En Rango (OK)', synced: false },
                 { id: 'GR201-02', warehouse: 'GR201', warehouseName: 'Bodega GR201', client: 'Ferretería Central', operator: 'Efren Rosales', notes: 'Carga paletizada', date: today, startTime: '11:15', endTime: '11:55', hourSlot: 11, duration: 40, weightLabel: '1.8 Ton', weightKg: 1800, weightTon: 1.8, status: 'En Rango (OK)', synced: false },
