@@ -34,22 +34,22 @@
             }
         }
     </script>
-</head>
-<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
-
-    <!-- Notificación Toast -->
-    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-    <!-- Navbar Superior -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[4rem] py-2 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-                <div class="bg-brand-600 text-white p-2 rounded-xl shadow-sm">
-                    <i data-lucide="truck" class="w-6 h-6"></i>
+            <!-- Nuevo KPI: Meta Diaria (08:00 - 18:00 = 10h x 0.25 Ton/h x N° Responsables) -->
+            <div id="kpi-daily-card" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <p id="kpi-daily-title" class="text-xs font-medium text-slate-500 uppercase tracking-wider">Meta Hoy (3 pers.)</p>
+                        <p id="kpi-daily-weight" class="text-2xl font-bold text-slate-900 mt-1">0.00 / 7.50 Ton</p>
+                    </div>
+                    <div id="kpi-daily-icon-box" class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="target" class="w-5 h-5"></i>
+                    </div>
                 </div>
-                <div>
-                    <h1 class="text-lg font-bold text-slate-900 leading-tight">LogiTime Pro</h1>
-                    <p class="text-xs text-slate-500">Control Multi-Bodega (Meta: 1 - 120 min)</p>
+                <div class="mt-2">
+                    <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mb-1">
+                        <div id="kpi-daily-bar" class="bg-brand-600 h-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p id="kpi-daily-status" class="text-[11px] font-semibold text-slate-500">0% de 7.50 Ton (3 × 2.50 Ton)</p>
                 </div>
             </div>
 
@@ -637,7 +637,7 @@ function doGet(e) {
         const WORKDAY_START_HOUR = 8;         // Inicio de jornada: 08:00 AM
         const WORKDAY_END_HOUR = 18;          // Fin de jornada: 18:00 PM
         const WORKDAY_HOURS = WORKDAY_END_HOUR - WORKDAY_START_HOUR; // 10 horas
-        const DAILY_TON_TARGET = WORKDAY_HOURS * TARGET_TON_PER_MAN_HOUR; // 2.50 Ton/día
+        const DAILY_TON_PER_PERSON = WORKDAY_HOURS * TARGET_TON_PER_MAN_HOUR; // 2.50 Ton/persona al día
 
         const urlParams = new URLSearchParams(window.location.search);
         let currentWarehouse = urlParams.get('bodega') || localStorage.getItem('logitime_current_warehouse') || 'GENERAL';
@@ -1503,6 +1503,10 @@ function doGet(e) {
         }
 
         function updateDailyGoalKPI() {
+            const wh = WAREHOUSES[currentWarehouse];
+            const staffCount = wh.operators.length;
+            const dailyWarehouseTarget = staffCount * DAILY_TON_PER_PERSON;
+
             const todayStr = getTodayFormattedDate();
             const warehouseRecords = allDispatches.filter(d => (d.warehouse || 'GENERAL') === currentWarehouse);
             const todayRecords = warehouseRecords.filter(d => normalizeDateToDDMMYYYY(d.date) === todayStr);
@@ -1517,17 +1521,21 @@ function doGet(e) {
             const todayTotalTon = todayTotalKg / 1000;
             const workdayTon = workdayRecords.reduce((acc, d) => acc + (d.weightKg || 0), 0) / 1000;
 
-            const pct = Math.min(Math.round((todayTotalTon / DAILY_TON_TARGET) * 100), 100);
-            const realPct = Math.round((todayTotalTon / DAILY_TON_TARGET) * 100);
-            const isCompleted = todayTotalTon >= DAILY_TON_TARGET;
+            const pct = Math.min(Math.round((todayTotalTon / dailyWarehouseTarget) * 100), 100);
+            const realPct = Math.round((todayTotalTon / dailyWarehouseTarget) * 100);
+            const isCompleted = todayTotalTon >= dailyWarehouseTarget;
 
             const cardEl = document.getElementById('kpi-daily-card');
+            const titleEl = document.getElementById('kpi-daily-title');
             const weightEl = document.getElementById('kpi-daily-weight');
             const barEl = document.getElementById('kpi-daily-bar');
             const statusEl = document.getElementById('kpi-daily-status');
             const iconBoxEl = document.getElementById('kpi-daily-icon-box');
 
-            weightEl.textContent = `${todayTotalTon.toFixed(2)} / ${DAILY_TON_TARGET.toFixed(2)} Ton`;
+            if (titleEl) {
+                titleEl.textContent = `Meta Hoy (${staffCount} pers. · 08h-18h)`;
+            }
+            weightEl.textContent = `${todayTotalTon.toFixed(2)} / ${dailyWarehouseTarget.toFixed(2)} Ton`;
             barEl.style.width = `${pct}%`;
 
             if (isCompleted) {
@@ -1535,14 +1543,14 @@ function doGet(e) {
                 iconBoxEl.className = 'w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0';
                 barEl.className = 'bg-emerald-600 h-full transition-all duration-500';
                 statusEl.className = 'text-[11px] font-bold text-emerald-700';
-                statusEl.textContent = `✓ ¡Meta del día cumplida! (${realPct}% · Jornada 08h-18h: ${workdayTon.toFixed(2)} Ton)`;
+                statusEl.textContent = `✓ ¡Meta cumplida! (${realPct}% · ${staffCount} pers. × 2.50 Ton)`;
             } else {
-                const missingTon = Math.max(DAILY_TON_TARGET - todayTotalTon, 0);
+                const missingTon = Math.max(dailyWarehouseTarget - todayTotalTon, 0);
                 cardEl.className = 'bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between';
                 iconBoxEl.className = 'w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0';
                 barEl.className = 'bg-amber-500 h-full transition-all duration-500';
                 statusEl.className = 'text-[11px] font-semibold text-amber-700';
-                statusEl.textContent = `En curso: ${realPct}% (Faltan ${missingTon.toFixed(2)} Ton para 2.50 Ton)`;
+                statusEl.textContent = `En curso: ${realPct}% (Faltan ${missingTon.toFixed(2)} Ton de ${dailyWarehouseTarget.toFixed(2)} Ton)`;
             }
         }
 
