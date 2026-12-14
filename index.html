@@ -596,6 +596,7 @@ function doGet(e) {
         let currentWarehouse = urlParams.get('bodega') || localStorage.getItem('logitime_current_warehouse') || 'GENERAL';
         if (!WAREHOUSES[currentWarehouse]) currentWarehouse = 'GENERAL';
         let currentMonthFilter = 'ALL';
+        let rankingMonthFilter = 'CURRENT';
 
         let allDispatches = JSON.parse(localStorage.getItem('logitime_dispatches_v2')) || [];
         // Migrar registros antiguos si existen
@@ -679,11 +680,44 @@ function doGet(e) {
                 currentMonthFilter = 'ALL';
                 selectEl.value = 'ALL';
             }
+
+            populateRankingMonthSelector(sortedMonths);
+        }
+
+        function populateRankingMonthSelector(sortedMonths) {
+            const rankSelect = document.getElementById('ranking-month-selector');
+            if (!rankSelect) return;
+
+            const now = new Date();
+            const currentSystemMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const allMonths = Array.from(new Set([currentSystemMonth, ...sortedMonths])).sort().reverse();
+
+            rankSelect.innerHTML = allMonths.map(mKey => `<option value="${mKey}">${formatMonthLabel(mKey)}</option>`).join('');
+
+            if (currentMonthFilter !== 'ALL' && allMonths.includes(currentMonthFilter)) {
+                rankingMonthFilter = currentMonthFilter;
+            } else if (!rankingMonthFilter || rankingMonthFilter === 'CURRENT' || !allMonths.includes(rankingMonthFilter)) {
+                rankingMonthFilter = sortedMonths.length > 0 ? sortedMonths[0] : currentSystemMonth;
+            }
+
+            rankSelect.value = rankingMonthFilter;
+        }
+
+        function changeRankingMonth(monthKey) {
+            rankingMonthFilter = monthKey;
+            renderOperatorRanking();
         }
 
         function changeMonthFilter(monthKey) {
             currentMonthFilter = monthKey;
+            if (monthKey !== 'ALL') {
+                rankingMonthFilter = monthKey;
+            }
             refreshUI(false);
+            const rankSelect = document.getElementById('ranking-month-selector');
+            if (rankSelect && monthKey !== 'ALL') {
+                rankSelect.value = monthKey;
+            }
             const label = monthKey === 'ALL' ? 'Todos los meses' : formatMonthLabel(monthKey);
             showToast(`Mostrando información de: ${label}`, 'info');
         }
@@ -705,6 +739,7 @@ function doGet(e) {
             if (!WAREHOUSES[warehouseCode]) return;
             currentWarehouse = warehouseCode;
             currentMonthFilter = 'ALL';
+            rankingMonthFilter = 'CURRENT';
             localStorage.setItem('logitime_current_warehouse', warehouseCode);
             
             const wh = WAREHOUSES[currentWarehouse];
@@ -1066,24 +1101,22 @@ function doGet(e) {
 
             activeList.forEach(d => {
                 const { weekOfMonth } = parseRecordDateInfo(d.date);
-                const bucket = weekRanges[weekOfMonth - 1];
-                if (bucket) {
-                    bucket.count++;
-                    bucket.totalKg += (d.weightKg || 0);
-                    bucket.totalMin += (d.duration || 0);
+                const target = weekRanges[weekOfMonth - 1];
+                if (target) {
+                    target.count += 1;
+                    target.totalKg += (d.weightKg || 0);
+                    target.totalMin += (d.duration || 0);
                 }
             });
 
-            const maxCount = Math.max(...weekRanges.map(w => w.count));
-
-            if (activeList.length === 0 || maxCount === 0) {
-                badge.innerHTML = `<i data-lucide="trending-up" class="w-3.5 h-3.5 text-blue-600"></i><span>Semana más elevada: Sin datos</span>`;
+            if (activeList.length === 0) {
+                badge.innerHTML = `<i data-lucide="trending-up" class="w-3.5 h-3.5 text-blue-600"></i><span>Semana más elevada: Sin registros</span>`;
                 container.innerHTML = weekRanges.map(w => `
-                    <div class="p-3 rounded-xl border border-slate-100 bg-slate-50/60 text-center">
-                        <p class="text-xs font-bold text-slate-700">${w.label}</p>
+                    <div class="p-3 rounded-xl border border-slate-100 bg-slate-50/50 text-center">
+                        <p class="text-xs font-bold text-slate-600">${w.label}</p>
                         <p class="text-[10px] text-slate-400">${w.days}</p>
                         <p class="text-lg font-bold text-slate-400 mt-1">0</p>
-                        <p class="text-[10px] text-slate-400">despachos</p>
+                        <p class="text-[10px] text-slate-400">0 Kg</p>
                     </div>
                 `).join('');
                 lucide.createIcons();
@@ -1126,10 +1159,24 @@ function doGet(e) {
         function renderOperatorRanking() {
             const container = document.getElementById('operators-ranking-container');
             const leaderBadge = document.getElementById('top-operator-badge');
+            const subtitleEl = document.getElementById('ranking-subtitle');
             if (!container || !leaderBadge) return;
 
-            const activeList = getActiveDispatches();
             const wh = WAREHOUSES[currentWarehouse];
+            const targetMonth = (rankingMonthFilter && rankingMonthFilter !== 'CURRENT')
+                ? rankingMonthFilter
+                : `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+
+            const activeList = allDispatches.filter(d => {
+                const sameWarehouse = (d.warehouse || 'GENERAL') === currentWarehouse;
+                if (!sameWarehouse) return false;
+                return parseRecordDateInfo(d.date).monthKey === targetMonth;
+            });
+
+            if (subtitleEl) {
+                subtitleEl.textContent = `Participación correspondiente a ${formatMonthLabel(targetMonth)} en ${wh.name}`;
+            }
+
             const totalDispatches = activeList.length;
 
             // Combinar los responsables oficiales de la bodega + cualquiera que venga de Sheets
@@ -1153,14 +1200,14 @@ function doGet(e) {
             stats.sort((a, b) => b.count - a.count || a.avgMin - b.avgMin);
 
             if (totalDispatches === 0 || stats[0].count === 0) {
-                leaderBadge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Líder: Sin registros</span>`;
-                container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Aún no hay despachos registrados para calcular el ranking en ${wh.name}.</p>`;
+                leaderBadge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Líder del mes: Sin registros</span>`;
+                container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Aún no hay despachos registrados en ${formatMonthLabel(targetMonth)} para ${wh.name}.</p>`;
                 lucide.createIcons();
                 return;
             }
 
             const top = stats[0];
-            leaderBadge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Mayor colaboración: ${top.name} (${top.count})</span>`;
+            leaderBadge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Líder del mes: ${top.name} (${top.count})</span>`;
 
             container.innerHTML = stats.map((op, idx) => {
                 const isFirst = idx === 0 && op.count > 0;
@@ -1176,7 +1223,7 @@ function doGet(e) {
                                     ${idx + 1}
                                 </span>
                                 <span class="font-bold text-slate-800">${op.name}</span>
-                                ${isFirst ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">★ Top Colaborador</span>' : ''}
+                                ${isFirst ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">★ Líder del Mes</span>' : ''}
                             </div>
                             <div class="flex items-center gap-3 text-slate-600">
                                 <span><strong>${op.count}</strong> despachos (${op.pct}%)</span>
