@@ -210,16 +210,20 @@
 
                         <!-- MODO INGRESO DE TIEMPO / HORARIO -->
                         <div id="mode-manual-panel" class="space-y-4">
-                            <div class="grid grid-cols-2 gap-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Hora de Inicio</label>
-                                    <input type="time" id="manual-start-time" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Fecha *</label>
+                                    <input type="date" id="manual-date" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Duración (Mín 1 min) *</label>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Hora de Inicio</label>
+                                    <input type="time" id="manual-start-time" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Duración (Mín 1m) *</label>
                                     <div class="relative">
-                                        <input type="number" id="manual-duration" min="1" placeholder="Ej. 45 o 135" oninput="checkManualExcess(this.value)" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none pr-12 transition-colors">
-                                        <span class="absolute right-3.5 top-2.5 text-xs text-slate-400 font-medium">min</span>
+                                        <input type="number" id="manual-duration" min="1" placeholder="Ej. 45" oninput="checkManualExcess(this.value)" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none pr-10 transition-colors">
+                                        <span class="absolute right-3 top-2.5 text-xs text-slate-400 font-medium">min</span>
                                     </div>
                                 </div>
                             </div>
@@ -388,7 +392,7 @@
                             <thead>
                                 <tr class="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200">
                                     <th class="py-3 px-4 font-semibold">Guía / Cliente</th>
-                                    <th class="py-3 px-4 font-semibold">Horario</th>
+                                    <th class="py-3 px-4 font-semibold">Fecha / Horario</th>
                                     <th class="py-3 px-4 font-semibold">Carga</th>
                                     <th class="py-3 px-4 font-semibold">Duración</th>
                                     <th class="py-3 px-4 font-semibold">Novedades</th>
@@ -727,6 +731,8 @@ function doGet(e) {
             document.getElementById('sheets-webhook-url').value = webhookUrl;
             
             const now = new Date();
+            const localIsoDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            document.getElementById('manual-date').value = localIsoDate;
             document.getElementById('manual-start-time').value = now.toTimeString().slice(0, 5);
 
             // Inicializar bodega seleccionada y sus responsables
@@ -933,11 +939,16 @@ function doGet(e) {
             const operator = document.getElementById('dispatch-operator').value || WAREHOUSES[currentWarehouse].operators[0];
             const notes = document.getElementById('dispatch-notes').value.trim();
             const weightData = getCurrentWeightData();
+            const manualDateStr = document.getElementById('manual-date').value;
             const startTimeStr = document.getElementById('manual-start-time').value;
             const duration = parseInt(document.getElementById('manual-duration').value, 10);
 
             if (!id) {
                 showToast('Ingresa el N° de Guía o Pedido.', 'error');
+                return;
+            }
+            if (!manualDateStr) {
+                showToast('Selecciona la fecha del despacho.', 'error');
                 return;
             }
             if (!startTimeStr) {
@@ -949,10 +960,11 @@ function doGet(e) {
                 return;
             }
 
+            const [year, month, day] = manualDateStr.split('-').map(Number);
             const [hours, minutes] = startTimeStr.split(':').map(Number);
-            const startDate = new Date();
-            startDate.setHours(hours, minutes, 0, 0);
+            const startDate = new Date(year, month - 1, day, hours, minutes, 0, 0);
             const endDate = new Date(startDate.getTime() + duration * 60000);
+            const formattedDate = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
 
             await registerDispatch({
                 id,
@@ -961,7 +973,7 @@ function doGet(e) {
                 client,
                 operator,
                 notes,
-                date: startDate.toLocaleDateString('es-EC'),
+                date: formattedDate,
                 startTime: startTimeStr,
                 endTime: formatTime(endDate),
                 hourSlot: hours,
@@ -1280,7 +1292,10 @@ function doGet(e) {
                             <div class="text-xs font-medium text-slate-600">${item.client || 'Cliente General'}</div>
                             <div class="text-[11px] text-slate-400">Resp: ${item.operator}</div>
                         </td>
-                        <td class="py-3 px-4 text-slate-600 font-mono text-xs">${cleanStart} - ${cleanEnd}</td>
+                        <td class="py-3 px-4">
+                            <div class="text-xs font-semibold text-slate-700">${item.date || '--/--/----'}</div>
+                            <div class="text-slate-500 font-mono text-[11px]">${cleanStart} - ${cleanEnd}</div>
+                        </td>
                         <td class="py-3 px-4">
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
                                 ${item.weightLabel || '0 Kg'}
