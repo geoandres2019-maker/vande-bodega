@@ -99,14 +99,14 @@
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
         <!-- Tarjetas de KPIs -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
                 <div>
                     <p id="kpi-total-label" class="text-xs font-medium text-slate-500 uppercase tracking-wider">Despachos (VD201)</p>
                     <p id="kpi-total" class="text-2xl font-bold text-slate-900 mt-1">0</p>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                    <i data-lucide="package-check" class="w-6 h-6"></i>
+                <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="package-check" class="w-5 h-5"></i>
                 </div>
             </div>
 
@@ -115,8 +115,8 @@
                     <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Tiempo Promedio</p>
                     <p id="kpi-avg" class="text-2xl font-bold text-slate-900 mt-1">0 min</p>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                    <i data-lucide="timer" class="w-6 h-6"></i>
+                <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="timer" class="w-5 h-5"></i>
                 </div>
             </div>
 
@@ -125,8 +125,8 @@
                     <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Hora Pico (Mayor Flujo)</p>
                     <p id="kpi-peak-hour" class="text-2xl font-bold text-slate-900 mt-1">--:--</p>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                    <i data-lucide="flame" class="w-6 h-6"></i>
+                <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="flame" class="w-5 h-5"></i>
                 </div>
             </div>
 
@@ -134,10 +134,30 @@
                 <div>
                     <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Carga Total Despachada</p>
                     <p id="kpi-total-weight" class="text-2xl font-bold text-slate-900 mt-1">0.00 Ton</p>
+                    <p id="kpi-manhour-sub" class="text-[11px] font-medium text-slate-500 mt-0.5">Hora-Hombre: 0.00 Ton/h (Meta ≥ 0.25)</p>
                     <p id="kpi-compliance-sub" class="text-[11px] text-slate-500 mt-0.5">Cumplimiento: 100%</p>
                 </div>
-                <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                    <i data-lucide="scale" class="w-6 h-6"></i>
+                <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="scale" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <!-- Nuevo KPI: Meta Diaria (08:00 - 18:00 = 10h x 0.25 Ton/h = 2.50 Ton) -->
+            <div id="kpi-daily-card" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Meta Hoy (08:00 - 18:00)</p>
+                        <p id="kpi-daily-weight" class="text-2xl font-bold text-slate-900 mt-1">0.00 / 2.50 Ton</p>
+                    </div>
+                    <div id="kpi-daily-icon-box" class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="target" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mb-1">
+                        <div id="kpi-daily-bar" class="bg-brand-600 h-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p id="kpi-daily-status" class="text-[11px] font-semibold text-slate-500">0% de 2.50 Ton (10h × 0.25 Ton/h)</p>
                 </div>
             </div>
         </section>
@@ -613,6 +633,11 @@ function doGet(e) {
 
         const MIN_MINUTES = 1;
         const TARGET_MAX_MINUTES = 120;
+        const TARGET_TON_PER_MAN_HOUR = 0.25; // Meta operativa: 0.25 Ton por hora-hombre
+        const WORKDAY_START_HOUR = 8;         // Inicio de jornada: 08:00 AM
+        const WORKDAY_END_HOUR = 18;          // Fin de jornada: 18:00 PM
+        const WORKDAY_HOURS = WORKDAY_END_HOUR - WORKDAY_START_HOUR; // 10 horas
+        const DAILY_TON_TARGET = WORKDAY_HOURS * TARGET_TON_PER_MAN_HOUR; // 2.50 Ton/día
 
         const urlParams = new URLSearchParams(window.location.search);
         let currentWarehouse = urlParams.get('bodega') || localStorage.getItem('logitime_current_warehouse') || 'GENERAL';
@@ -1298,8 +1323,12 @@ function doGet(e) {
             const stats = operatorNames.map(name => {
                 const items = activeList.filter(d => d.operator === name);
                 const count = items.length;
-                const avgMin = count > 0 ? Math.round(items.reduce((acc, i) => acc + i.duration, 0) / count) : 0;
+                const totalMins = items.reduce((acc, i) => acc + i.duration, 0);
+                const avgMin = count > 0 ? Math.round(totalMins / count) : 0;
                 const totalKg = items.reduce((acc, i) => acc + (i.weightKg || 0), 0);
+                const totalTon = totalKg / 1000;
+                const totalHours = totalMins / 60;
+                const tonPerHour = totalHours > 0 ? (totalTon / totalHours) : 0;
                 
                 const dispatchShare = totalDispatches > 0 ? (count / totalDispatches) * 100 : 0;
                 const weightShare = totalWeekKg > 0 ? (totalKg / totalWeekKg) * 100 : 0;
@@ -1314,6 +1343,8 @@ function doGet(e) {
                     count,
                     avgMin,
                     totalKg,
+                    tonPerHour,
+                    meetsManHourGoal: tonPerHour >= TARGET_TON_PER_MAN_HOUR,
                     dispatchPct: Math.round(dispatchShare),
                     weightPct: Math.round(weightShare),
                     pct: combinedScore
@@ -1338,6 +1369,11 @@ function doGet(e) {
                 const barColor = isFirst ? 'bg-amber-500' : (op.count > 0 ? 'bg-brand-600' : 'bg-slate-200');
                 const cardBorder = isFirst ? 'border-amber-200 bg-amber-50/30' : 'border-slate-100 bg-slate-50/50';
                 const weightText = op.totalKg >= 1000 ? `${(op.totalKg / 1000).toFixed(2)} Ton` : `${op.totalKg.toLocaleString('es-EC')} Kg`;
+                const manHourBadge = op.count > 0
+                    ? (op.meetsManHourGoal
+                        ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">✓ ${op.tonPerHour.toFixed(2)} Ton/h (Meta ≥ 0.25)</span>`
+                        : `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">⚠️ ${op.tonPerHour.toFixed(2)} Ton/h (Meta 0.25)</span>`)
+                    : `<span class="text-[10px] text-slate-400">0.00 Ton/h</span>`;
 
                 return `
                     <div class="p-3.5 rounded-xl border ${cardBorder} transition-all">
@@ -1349,9 +1385,10 @@ function doGet(e) {
                                 <span class="font-bold text-slate-800">${op.name}</span>
                                 ${isFirst ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">★ Mayor Participación</span>' : ''}
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                ${manHourBadge}
                                 <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg ${isFirst ? 'bg-amber-500 text-white' : 'bg-brand-50 text-brand-700 border border-brand-200'}">
-                                    Participación Total: ${op.pct}%
+                                    Participación: ${op.pct}%
                                 </span>
                             </div>
                         </div>
@@ -1377,10 +1414,15 @@ function doGet(e) {
             const total = activeList.length;
             document.getElementById('kpi-total').textContent = total;
 
+            // Actualizar KPI de Meta del Día de Hoy (Jornada 08:00 a 18:00 = 2.50 Ton)
+            updateDailyGoalKPI();
+
             if (total === 0) {
                 document.getElementById('kpi-avg').textContent = '0 min';
                 document.getElementById('kpi-peak-hour').textContent = '--:--';
                 document.getElementById('kpi-total-weight').textContent = '0.00 Ton';
+                document.getElementById('kpi-manhour-sub').textContent = 'Hora-Hombre: 0.00 Ton/h (Meta ≥ 0.25)';
+                document.getElementById('kpi-manhour-sub').className = 'text-[11px] font-medium text-slate-500 mt-0.5';
                 document.getElementById('kpi-compliance-sub').textContent = 'Cumplimiento: 100%';
                 document.getElementById('kpi-compliance-sub').className = 'text-[11px] text-slate-500 mt-0.5';
                 return;
@@ -1392,10 +1434,22 @@ function doGet(e) {
 
             const totalKg = activeList.reduce((acc, item) => acc + (item.weightKg || 0), 0);
             const totalTon = totalKg / 1000;
+            const totalHours = sumDuration / 60;
+            const tonPerManHour = totalHours > 0 ? (totalTon / totalHours) : 0;
+
             const weightKpiEl = document.getElementById('kpi-total-weight');
             weightKpiEl.textContent = totalTon >= 1 
                 ? `${totalTon.toFixed(2)} Ton` 
                 : `${totalKg.toLocaleString('es-EC')} Kg`;
+
+            const manHourSubEl = document.getElementById('kpi-manhour-sub');
+            const meetsGoal = tonPerManHour >= TARGET_TON_PER_MAN_HOUR;
+            manHourSubEl.textContent = meetsGoal
+                ? `✓ Hora-Hombre: ${tonPerManHour.toFixed(2)} Ton/h (Meta ≥ 0.25)`
+                : `⚠️ Hora-Hombre: ${tonPerManHour.toFixed(2)} Ton/h (Meta ≥ 0.25)`;
+            manHourSubEl.className = meetsGoal
+                ? 'text-[11px] font-semibold text-emerald-600 mt-0.5'
+                : 'text-[11px] font-semibold text-amber-600 mt-0.5';
 
             const inRangeCount = activeList.filter(d => d.duration <= TARGET_MAX_MINUTES).length;
             const complianceRate = Math.round((inRangeCount / total) * 100);
@@ -1422,6 +1476,73 @@ function doGet(e) {
             if (peakHour !== null) {
                 const formattedHour = `${peakHour.toString().padStart(2, '0')}:00 - ${(peakHour + 1).toString().padStart(2, '0')}:00`;
                 document.getElementById('kpi-peak-hour').textContent = formattedHour;
+            }
+        }
+
+        function getTodayFormattedDate() {
+            const now = new Date();
+            return `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+        }
+
+        function normalizeDateToDDMMYYYY(dateStr) {
+            if (!dateStr) return '';
+            const clean = String(dateStr).trim().split(' ')[0];
+            if (clean.includes('/')) {
+                const parts = clean.split('/').map(Number);
+                if (parts.length >= 3) {
+                    const y = parts[2] < 100 ? 2000 + parts[2] : parts[2];
+                    return `${String(parts[0]).padStart(2, '0')}/${String(parts[1]).padStart(2, '0')}/${y}`;
+                }
+            } else if (clean.includes('-')) {
+                const parts = clean.split('-').map(Number);
+                if (parts.length >= 3) {
+                    return `${String(parts[2]).padStart(2, '0')}/${String(parts[1]).padStart(2, '0')}/${parts[0]}`;
+                }
+            }
+            return clean;
+        }
+
+        function updateDailyGoalKPI() {
+            const todayStr = getTodayFormattedDate();
+            const warehouseRecords = allDispatches.filter(d => (d.warehouse || 'GENERAL') === currentWarehouse);
+            const todayRecords = warehouseRecords.filter(d => normalizeDateToDDMMYYYY(d.date) === todayStr);
+
+            // Despachos realizados dentro de la jornada laboral (08:00 a 18:00) y total del día
+            const workdayRecords = todayRecords.filter(d => {
+                const h = Number(d.hourSlot);
+                return !isNaN(h) && h >= WORKDAY_START_HOUR && h < WORKDAY_END_HOUR;
+            });
+
+            const todayTotalKg = todayRecords.reduce((acc, d) => acc + (d.weightKg || 0), 0);
+            const todayTotalTon = todayTotalKg / 1000;
+            const workdayTon = workdayRecords.reduce((acc, d) => acc + (d.weightKg || 0), 0) / 1000;
+
+            const pct = Math.min(Math.round((todayTotalTon / DAILY_TON_TARGET) * 100), 100);
+            const realPct = Math.round((todayTotalTon / DAILY_TON_TARGET) * 100);
+            const isCompleted = todayTotalTon >= DAILY_TON_TARGET;
+
+            const cardEl = document.getElementById('kpi-daily-card');
+            const weightEl = document.getElementById('kpi-daily-weight');
+            const barEl = document.getElementById('kpi-daily-bar');
+            const statusEl = document.getElementById('kpi-daily-status');
+            const iconBoxEl = document.getElementById('kpi-daily-icon-box');
+
+            weightEl.textContent = `${todayTotalTon.toFixed(2)} / ${DAILY_TON_TARGET.toFixed(2)} Ton`;
+            barEl.style.width = `${pct}%`;
+
+            if (isCompleted) {
+                cardEl.className = 'bg-emerald-50/40 p-5 rounded-2xl border border-emerald-300 shadow-sm flex flex-col justify-between';
+                iconBoxEl.className = 'w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0';
+                barEl.className = 'bg-emerald-600 h-full transition-all duration-500';
+                statusEl.className = 'text-[11px] font-bold text-emerald-700';
+                statusEl.textContent = `✓ ¡Meta del día cumplida! (${realPct}% · Jornada 08h-18h: ${workdayTon.toFixed(2)} Ton)`;
+            } else {
+                const missingTon = Math.max(DAILY_TON_TARGET - todayTotalTon, 0);
+                cardEl.className = 'bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between';
+                iconBoxEl.className = 'w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0';
+                barEl.className = 'bg-amber-500 h-full transition-all duration-500';
+                statusEl.className = 'text-[11px] font-semibold text-amber-700';
+                statusEl.textContent = `En curso: ${realPct}% (Faltan ${missingTon.toFixed(2)} Ton para 2.50 Ton)`;
             }
         }
 
