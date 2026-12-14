@@ -216,22 +216,30 @@
                                     <input type="date" id="manual-date" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Hora de Inicio</label>
-                                    <input type="time" id="manual-start-time" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Hora de Inicio *</label>
+                                    <input type="time" id="manual-start-time" oninput="updateCalculatedDurationPreview()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Duración (Mín 1m) *</label>
-                                    <div class="relative">
-                                        <input type="number" id="manual-duration" min="1" placeholder="Ej. 45" oninput="checkManualExcess(this.value)" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none pr-10 transition-colors">
-                                        <span class="absolute right-3 top-2.5 text-xs text-slate-400 font-medium">min</span>
-                                    </div>
+                                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Hora de Fin *</label>
+                                    <input type="time" id="manual-end-time" oninput="updateCalculatedDurationPreview()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none transition-colors">
                                 </div>
+                            </div>
+
+                            <!-- Indicador automático de duración calculada -->
+                            <div id="calculated-duration-banner" class="bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between transition-colors">
+                                <span class="text-xs font-medium text-slate-600 flex items-center gap-1.5">
+                                    <i data-lucide="clock-check" class="w-4 h-4 text-brand-600"></i>
+                                    Duración calculada automáticamente:
+                                </span>
+                                <span id="calculated-duration-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white text-slate-800 border border-slate-200">
+                                    -- min
+                                </span>
                             </div>
 
                             <div id="manual-info-box" class="bg-blue-50/70 border border-blue-100 rounded-xl p-3 flex items-start gap-2.5 transition-colors">
                                 <i id="manual-info-icon" data-lucide="info" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
                                 <p id="manual-info-text" class="text-xs text-blue-800">
-                                    El tiempo mínimo es de <strong>1 minuto</strong> y la meta máxima es de <strong>120 minutos (2 horas)</strong>. Si supera las 2 horas se marcará en <strong class="text-red-600">rojo como Exceso de Tiempo</strong>.
+                                    Ingresa la <strong>Hora de Inicio</strong> y la <strong>Hora de Fin</strong>. La meta máxima es de <strong>120 minutos (2 horas)</strong>; si supera ese tiempo se marcará en <strong class="text-red-600">rojo como Exceso de Tiempo</strong>.
                                 </p>
                             </div>
 
@@ -288,9 +296,6 @@
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-2 gap-3">
-                                <button type="button" onclick="confirmWeightAndReturn('timer')" class="flex items-center justify-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium py-2.5 px-3 rounded-xl transition-all shadow-sm">
-                                    <i data-lucide="stopwatch" class="w-4 h-4"></i> Ir a Cronómetro
                             <div class="grid grid-cols-1 gap-3">
                                 <button type="button" onclick="confirmWeightAndReturn('manual')" class="flex items-center justify-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium py-2.5 px-3 rounded-xl transition-all shadow-sm">
                                     <i data-lucide="check-circle" class="w-4 h-4"></i> Confirmar Peso y Volver al Registro
@@ -812,6 +817,8 @@ function doGet(e) {
             const localIsoDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
             document.getElementById('manual-date').value = localIsoDate;
             document.getElementById('manual-start-time').value = now.toTimeString().slice(0, 5);
+            document.getElementById('manual-end-time').value = '';
+            updateCalculatedDurationPreview();
 
             // Inicializar bodega seleccionada y sus responsables
             const wh = WAREHOUSES[currentWarehouse];
@@ -831,12 +838,145 @@ function doGet(e) {
         });
 
         // ==========================================
-        // GENERADOR DE ARCHIVO index.html CON URL FIJA PARA GITHUB
+        // INGRESO DE DESPACHO (POR HORA INICIO Y FIN)
         // ==========================================
+        function calculateDurationFromTimes(startStr, endStr) {
+            if (!startStr || !endStr) return null;
+            const [startH, startM] = startStr.split(':').map(Number);
+            const [endH, endM] = endStr.split(':').map(Number);
+            if (isNaN(startH) || isNaN(startM) || isNaN(endH) || isNaN(endM)) return null;
+
+            const startTotalMins = startH * 60 + startM;
+            let endTotalMins = endH * 60 + endM;
+
+            // Si la hora de fin es menor a la de inicio (ej. cruzó medianoche 23:30 a 00:15), suma 24h; si son iguales, es 0 min
+            if (endTotalMins < startTotalMins) {
+                endTotalMins += 24 * 60;
+            }
+            return endTotalMins - startTotalMins;
+        }
+
+        function updateCalculatedDurationPreview() {
+            const startTimeStr = document.getElementById('manual-start-time').value;
+            const endTimeStr = document.getElementById('manual-end-time').value;
+            const endInputEl = document.getElementById('manual-end-time');
+            const badgeEl = document.getElementById('calculated-duration-badge');
+            const bannerEl = document.getElementById('calculated-duration-banner');
+            const boxEl = document.getElementById('manual-info-box');
+            const textEl = document.getElementById('manual-info-text');
+
+            const duration = calculateDurationFromTimes(startTimeStr, endTimeStr);
+
+            if (duration === null || !endTimeStr) {
+                badgeEl.textContent = '-- min';
+                badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-white text-slate-500 border border-slate-200';
+                bannerEl.className = 'bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between transition-colors';
+                endInputEl.classList.remove('border-red-400', 'text-red-700', 'bg-red-50/40');
+                boxEl.className = 'bg-blue-50/70 border border-blue-100 rounded-xl p-3 flex items-start gap-2.5 transition-colors';
+                textEl.className = 'text-xs text-blue-800';
+                textEl.innerHTML = `Ingresa la <strong>Hora de Inicio</strong> y la <strong>Hora de Fin</strong>. La meta máxima es de <strong>120 minutos (2 horas)</strong>; si supera ese tiempo se marcará en <strong class="text-red-600">rojo como Exceso de Tiempo</strong>.`;
+                return;
+            }
+
+            if (duration < MIN_MINUTES) {
+                badgeEl.textContent = `${duration} min (Mín 1m)`;
+                badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 border border-amber-300';
+                bannerEl.className = 'bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between transition-colors';
+                endInputEl.classList.remove('border-red-400', 'text-red-700', 'bg-red-50/40');
+                return;
+            }
+
+            const hrs = Math.floor(duration / 60);
+            const mins = duration % 60;
+            const formattedDuration = hrs > 0 ? `${duration} min (${hrs}h ${mins}m)` : `${duration} min`;
+
+            if (duration > TARGET_MAX_MINUTES) {
+                const excess = duration - TARGET_MAX_MINUTES;
+                badgeEl.textContent = `⚠️ ${formattedDuration}`;
+                badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-red-600 text-white';
+                bannerEl.className = 'bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between transition-colors';
+                endInputEl.classList.add('border-red-400', 'text-red-700', 'bg-red-50/40');
+                boxEl.className = 'bg-red-50 border border-red-200 rounded-xl p-3 flex items-start gap-2.5 transition-colors';
+                textEl.className = 'text-xs text-red-700 font-medium';
+                textEl.innerHTML = `⚠️ <strong>Alerta de Exceso:</strong> La diferencia horaria es de <strong>${duration} minutos</strong> (+${excess} min sobre el límite de 2 horas). Se marcará en rojo en el dashboard.`;
+            } else {
+                badgeEl.textContent = `✓ ${formattedDuration}`;
+                badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-600 text-white';
+                bannerEl.className = 'bg-emerald-50/70 border border-emerald-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between transition-colors';
+                endInputEl.classList.remove('border-red-400', 'text-red-700', 'bg-red-50/40');
+                boxEl.className = 'bg-blue-50/70 border border-blue-100 rounded-xl p-3 flex items-start gap-2.5 transition-colors';
+                textEl.className = 'text-xs text-blue-800';
+                textEl.innerHTML = `Tiempo dentro de la meta operativa (<strong>1 a 120 minutos</strong>). Listo para registrar.`;
+            }
+        }
+
+        async function saveManualDispatch() {
+            const id = document.getElementById('dispatch-id').value.trim();
+            const client = document.getElementById('dispatch-client').value.trim() || 'Cliente General';
+            const operator = document.getElementById('dispatch-operator').value || WAREHOUSES[currentWarehouse].operators[0];
+            const notes = document.getElementById('dispatch-notes').value.trim();
+            const weightData = getCurrentWeightData();
+            const manualDateStr = document.getElementById('manual-date').value;
+            const startTimeStr = document.getElementById('manual-start-time').value;
+            const endTimeStr = document.getElementById('manual-end-time').value;
+
+            if (!id) {
+                showToast('Ingresa el N° de Guía o Pedido.', 'error');
+                return;
+            }
+            if (!manualDateStr) {
+                showToast('Selecciona la fecha del despacho.', 'error');
+                return;
+            }
+            if (!startTimeStr) {
+                showToast('Selecciona la hora de inicio.', 'error');
+                return;
+            }
+            if (!endTimeStr) {
+                showToast('Selecciona la hora de finalización.', 'error');
+                return;
+            }
+
+            const duration = calculateDurationFromTimes(startTimeStr, endTimeStr);
+            if (duration === null || duration < MIN_MINUTES) {
+                showToast(`La hora de fin debe ser al menos ${MIN_MINUTES} minuto posterior a la hora de inicio.`, 'error');
+                return;
+            }
+
+            const [year, month, day] = manualDateStr.split('-').map(Number);
+            const [hours] = startTimeStr.split(':').map(Number);
+            const formattedDate = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+
+            await registerDispatch({
+                id,
+                warehouse: currentWarehouse,
+                warehouseName: WAREHOUSES[currentWarehouse].name,
+                client,
+                operator,
+                notes,
+                date: formattedDate,
+                startTime: startTimeStr,
+                endTime: endTimeStr,
+                hourSlot: hours,
+                duration,
+                weightLabel: weightData.weightLabel,
+                weightKg: weightData.weightKg,
+                weightTon: weightData.weightTon
+            });
+
+            document.getElementById('dispatch-id').value = '';
+            document.getElementById('dispatch-client').value = '';
+            document.getElementById('dispatch-notes').value = '';
+            document.getElementById('manual-end-time').value = '';
+            clearWeightInputs();
+            updateCalculatedDurationPreview();
+        }
+
+        // Genera y descarga un archivo index.html limpio con la URL de Google Sheets ya incrustada
         async function downloadGitHubReadyHTML() {
-            const inputUrl = document.getElementById('sheets-webhook-url').value.trim() || webhookUrl;
+            const inputUrl = document.getElementById('sheets-webhook-url').value.trim();
             if (!inputUrl) {
-                showToast('Primero pega tu URL de Google Apps Script en el recuadro de arriba.', 'error');
+                showToast('Primero pega arriba tu URL de Google Apps Script.', 'error');
                 document.getElementById('sheets-webhook-url').focus();
                 return;
             }
@@ -986,87 +1126,6 @@ function doGet(e) {
             if (rawVal > 0) {
                 showToast(`Carga asignada al pedido: ${weightLabel}`, 'info');
             }
-        }
-
-        // ==========================================
-        // INGRESO DE DESPACHO
-        // ==========================================
-        function checkManualExcess(val) {
-            const duration = parseInt(val, 10);
-            const inputEl = document.getElementById('manual-duration');
-            const boxEl = document.getElementById('manual-info-box');
-            const textEl = document.getElementById('manual-info-text');
-
-            if (!isNaN(duration) && duration > TARGET_MAX_MINUTES) {
-                const excess = duration - TARGET_MAX_MINUTES;
-                inputEl.classList.add('border-red-400', 'text-red-700', 'bg-red-50/40');
-                boxEl.className = "bg-red-50 border border-red-200 rounded-xl p-3 flex items-start gap-2.5 transition-colors";
-                textEl.className = "text-xs text-red-700 font-medium";
-                textEl.innerHTML = `⚠️ <strong>Alerta de Exceso:</strong> Estás registrando <strong>${duration} minutos</strong> (+${excess} min sobre el límite de 2 horas). Se marcará en rojo en el dashboard.`;
-            } else {
-                inputEl.classList.remove('border-red-400', 'text-red-700', 'bg-red-50/40');
-                boxEl.className = "bg-blue-50/70 border border-blue-100 rounded-xl p-3 flex items-start gap-2.5 transition-colors";
-                textEl.className = "text-xs text-blue-800";
-                textEl.innerHTML = `El tiempo mínimo es de <strong>1 minuto</strong> y la meta máxima es de <strong>120 minutos (2 horas)</strong>. Si supera las 2 horas se marcará en <strong class="text-red-600">rojo como Exceso de Tiempo</strong>.`;
-            }
-        }
-
-        async function saveManualDispatch() {
-            const id = document.getElementById('dispatch-id').value.trim();
-            const client = document.getElementById('dispatch-client').value.trim() || 'Cliente General';
-            const operator = document.getElementById('dispatch-operator').value || WAREHOUSES[currentWarehouse].operators[0];
-            const notes = document.getElementById('dispatch-notes').value.trim();
-            const weightData = getCurrentWeightData();
-            const manualDateStr = document.getElementById('manual-date').value;
-            const startTimeStr = document.getElementById('manual-start-time').value;
-            const duration = parseInt(document.getElementById('manual-duration').value, 10);
-
-            if (!id) {
-                showToast('Ingresa el N° de Guía o Pedido.', 'error');
-                return;
-            }
-            if (!manualDateStr) {
-                showToast('Selecciona la fecha del despacho.', 'error');
-                return;
-            }
-            if (!startTimeStr) {
-                showToast('Selecciona la hora de inicio.', 'error');
-                return;
-            }
-            if (isNaN(duration) || duration < MIN_MINUTES) {
-                showToast(`La duración mínima permitida es de ${MIN_MINUTES} minutos.`, 'error');
-                return;
-            }
-
-            const [year, month, day] = manualDateStr.split('-').map(Number);
-            const [hours, minutes] = startTimeStr.split(':').map(Number);
-            const startDate = new Date(year, month - 1, day, hours, minutes, 0, 0);
-            const endDate = new Date(startDate.getTime() + duration * 60000);
-            const formattedDate = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
-
-            await registerDispatch({
-                id,
-                warehouse: currentWarehouse,
-                warehouseName: WAREHOUSES[currentWarehouse].name,
-                client,
-                operator,
-                notes,
-                date: formattedDate,
-                startTime: startTimeStr,
-                endTime: formatTime(endDate),
-                hourSlot: hours,
-                duration,
-                weightLabel: weightData.weightLabel,
-                weightKg: weightData.weightKg,
-                weightTon: weightData.weightTon
-            });
-
-            document.getElementById('dispatch-id').value = '';
-            document.getElementById('dispatch-client').value = '';
-            document.getElementById('dispatch-notes').value = '';
-            document.getElementById('manual-duration').value = '';
-            clearWeightInputs();
-            checkManualExcess('');
         }
 
         // ==========================================
