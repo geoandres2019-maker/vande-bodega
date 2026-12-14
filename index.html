@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LogiTime Pro | Control de Tiempos de Despacho</title>
+    <title>Logixpres | Control de Tiempos de Despacho</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Chart.js para los gráficos del Dashboard -->
@@ -34,22 +34,22 @@
             }
         }
     </script>
-            <!-- Nuevo KPI: Meta Diaria (08:00 - 18:00 = 10h x 0.25 Ton/h x N° Responsables) -->
-            <div id="kpi-daily-card" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
-                <div class="flex items-start justify-between gap-2">
-                    <div>
-                        <p id="kpi-daily-title" class="text-xs font-medium text-slate-500 uppercase tracking-wider">Meta Hoy (3 pers.)</p>
-                        <p id="kpi-daily-weight" class="text-2xl font-bold text-slate-900 mt-1">0.00 / 7.50 Ton</p>
-                    </div>
-                    <div id="kpi-daily-icon-box" class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-                        <i data-lucide="target" class="w-5 h-5"></i>
-                    </div>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Notificación Toast (Reemplazo elegante de alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Navbar Superior -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-brand-600 text-white p-2 rounded-xl shadow-sm">
+                    <i data-lucide="truck" class="w-6 h-6"></i>
                 </div>
-                <div class="mt-2">
-                    <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mb-1">
-                        <div id="kpi-daily-bar" class="bg-brand-600 h-full transition-all duration-500" style="width: 0%"></div>
-                    </div>
-                    <p id="kpi-daily-status" class="text-[11px] font-semibold text-slate-500">0% de 7.50 Ton (3 × 2.50 Ton)</p>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-900 leading-tight">Logixpres</h1>
+                    <p class="text-xs text-slate-500">Control de Tiempos de Despacho (Meta: 1 - 120 min)</p>
                 </div>
             </div>
 
@@ -142,12 +142,12 @@
                 </div>
             </div>
 
-            <!-- Nuevo KPI: Meta Diaria (08:00 - 18:00 = 10h x 0.25 Ton/h = 2.50 Ton) -->
+            <!-- KPI 5: Meta Diaria por Dotación (08:00 - 18:00 = 10h x 0.25 Ton/h x N° Responsables) -->
             <div id="kpi-daily-card" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
                 <div class="flex items-start justify-between gap-2">
                     <div>
-                        <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Meta Hoy (08:00 - 18:00)</p>
-                        <p id="kpi-daily-weight" class="text-2xl font-bold text-slate-900 mt-1">0.00 / 2.50 Ton</p>
+                        <p id="kpi-daily-title" class="text-xs font-medium text-slate-500 uppercase tracking-wider">Meta Hoy (3 pers. · 08h-18h)</p>
+                        <p id="kpi-daily-weight" class="text-2xl font-bold text-slate-900 mt-1">0.00 / 7.50 Ton</p>
                     </div>
                     <div id="kpi-daily-icon-box" class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                         <i data-lucide="target" class="w-5 h-5"></i>
@@ -157,7 +157,7 @@
                     <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mb-1">
                         <div id="kpi-daily-bar" class="bg-brand-600 h-full transition-all duration-500" style="width: 0%"></div>
                     </div>
-                    <p id="kpi-daily-status" class="text-[11px] font-semibold text-slate-500">0% de 2.50 Ton (10h × 0.25 Ton/h)</p>
+                    <p id="kpi-daily-status" class="text-[11px] font-semibold text-slate-500">0% de 7.50 Ton (3 pers. × 2.50 Ton)</p>
                 </div>
             </div>
         </section>
