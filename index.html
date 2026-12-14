@@ -65,6 +65,15 @@
                     </select>
                 </div>
 
+                <!-- Filtro por Mes -->
+                <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl">
+                    <i data-lucide="calendar" class="w-4 h-4 text-slate-600"></i>
+                    <label for="month-filter" class="text-xs font-semibold text-slate-600 hidden sm:inline">Mes:</label>
+                    <select id="month-filter" onchange="changeMonthFilter(this.value)" class="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer pr-1">
+                        <option value="ALL">Todos los meses</option>
+                    </select>
+                </div>
+
                 <!-- Indicador de estado de Google Sheets -->
                 <div id="sheets-status-badge" class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
                     <span class="w-2 h-2 rounded-full bg-amber-500"></span>
@@ -142,13 +151,14 @@
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                     <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
                         <h2 class="font-semibold text-slate-800 flex items-center gap-2">
-                            <i data-lucide="stopwatch" class="w-5 h-5 text-brand-600"></i>
+                            <i data-lucide="clipboard-list" class="w-5 h-5 text-brand-600"></i>
                             Registro de Despacho
                         </h2>
                         <!-- Selector de Pestañas -->
                         <div class="flex bg-slate-200/70 p-1 rounded-xl text-xs font-medium">
-                            <button id="tab-timer" onclick="switchMode('timer')" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition-all">Cronómetro</button>
-                            <button id="tab-manual" onclick="switchMode('manual')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all">Manual</button>
+                            <button id="tab-manual" onclick="switchMode('manual')" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition-all flex items-center gap-1">
+                                <i data-lucide="clock" class="w-3.5 h-3.5"></i> Tiempo / Horario
+                            </button>
                             <button id="tab-weight" onclick="switchMode('weight')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center gap-1">
                                 <i data-lucide="weight" class="w-3.5 h-3.5"></i> Carga / Peso
                             </button>
@@ -198,50 +208,8 @@
                             </button>
                         </div>
 
-                        <!-- MODO CRONÓMETRO EN VIVO -->
-                        <div id="mode-timer-panel" class="space-y-4">
-                            <div class="bg-slate-900 text-white rounded-2xl p-6 text-center relative overflow-hidden">
-                                <p class="text-xs text-slate-400 uppercase tracking-widest mb-1">Tiempo Transcurrido</p>
-                                <div id="timer-display" class="text-4xl sm:text-5xl font-mono font-bold tracking-tight my-2">00:00:00</div>
-                                
-                                <div class="mt-4">
-                                    <div class="flex justify-between text-[11px] text-slate-400 mb-1">
-                                        <span>0m</span>
-                                        <span class="text-emerald-400 font-medium">Mín: 1m</span>
-                                        <span class="text-amber-400 font-medium">Límite Meta: 120m (2h)</span>
-                                    </div>
-                                    <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden">
-                                        <div id="timer-progress-bar" class="bg-slate-500 h-full transition-all duration-500" style="width: 0%"></div>
-                                    </div>
-                                    <p id="timer-status-text" class="text-xs text-slate-400 mt-2">Listo para iniciar despacho</p>
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-2 gap-3">
-                                <button id="btn-start-timer" onclick="startTimer()" class="flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-medium py-3 px-4 rounded-xl transition-all shadow-sm">
-                                    <i data-lucide="play" class="w-4 h-4"></i> Iniciar
-                                </button>
-                                <button id="btn-stop-timer" onclick="stopAndSaveTimer()" disabled class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-medium py-3 px-4 rounded-xl transition-all shadow-sm">
-                                    <i data-lucide="check-circle" class="w-4 h-4"></i> Finalizar y Guardar
-                                </button>
-                            </div>
-                            <div class="flex justify-between items-center pt-1">
-                                <button onclick="resetTimer()" class="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1">
-                                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reiniciar reloj
-                                </button>
-                                <div class="flex items-center gap-3">
-                                    <button onclick="simulateMinutes(22)" class="text-xs text-emerald-600 hover:underline">
-                                        Simular 22m
-                                    </button>
-                                    <button onclick="simulateMinutes(135)" class="text-xs text-red-600 hover:underline font-medium">
-                                        Simular 135m (Exceso)
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- MODO INGRESO MANUAL -->
-                        <div id="mode-manual-panel" class="hidden space-y-4">
+                        <!-- MODO INGRESO DE TIEMPO / HORARIO -->
+                        <div id="mode-manual-panel" class="space-y-4">
                             <div class="grid grid-cols-2 gap-4">
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Hora de Inicio</label>
@@ -319,9 +287,9 @@
                             <div class="grid grid-cols-2 gap-3">
                                 <button type="button" onclick="confirmWeightAndReturn('timer')" class="flex items-center justify-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium py-2.5 px-3 rounded-xl transition-all shadow-sm">
                                     <i data-lucide="stopwatch" class="w-4 h-4"></i> Ir a Cronómetro
-                                </button>
-                                <button type="button" onclick="confirmWeightAndReturn('manual')" class="flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium py-2.5 px-3 rounded-xl transition-all shadow-sm">
-                                    <i data-lucide="edit-3" class="w-4 h-4"></i> Ir a Ingreso Manual
+                            <div class="grid grid-cols-1 gap-3">
+                                <button type="button" onclick="confirmWeightAndReturn('manual')" class="flex items-center justify-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium py-2.5 px-3 rounded-xl transition-all shadow-sm">
+                                    <i data-lucide="check-circle" class="w-4 h-4"></i> Confirmar Peso y Volver al Registro
                                 </button>
                             </div>
                         </div>
@@ -349,6 +317,26 @@
             <!-- PANEL DERECHO: Dashboard y Gráficos de Picos -->
             <div class="lg:col-span-7 space-y-6">
                 
+                <!-- Resumen Mensual y Semana Más Elevada -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                                <i data-lucide="calendar-range" class="w-5 h-5 text-brand-600"></i>
+                                Análisis por Semanas del Mes
+                            </h3>
+                            <p id="weekly-subtitle" class="text-xs text-slate-500 mt-0.5">Distribución semanal de despachos y detección de la semana pico</p>
+                        </div>
+                        <span id="peak-week-badge" class="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200">
+                            <i data-lucide="trending-up" class="w-3.5 h-3.5 text-blue-600"></i>
+                            <span>Semana más elevada: --</span>
+                        </span>
+                    </div>
+                    <div id="weekly-breakdown-container" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                        <!-- Tarjetas de Semana 1 a 5 -->
+                    </div>
+                </div>
+
                 <!-- Gráfico Principal -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
@@ -570,7 +558,7 @@ function doGet(e) {
 
         // ==========================================
         // PEGA AQUÍ TU URL DE GOOGLE APPS SCRIPT PARA DEJARLA FIJA AL COMPARTIR:
-        const DEFAULT_WEBHOOK_URL = ""; // Ej: "https://script.google.com/macros/s/AKfycb.../exec"
+        const DEFAULT_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxID02mgHGzSDcOAnlGjCdJHOHzvnav3VQL9-JJmcr3DuyXDPKJIzPXV8NeEJ5ghGIo/exec";
         // ==========================================
 
         // ==========================================
@@ -593,7 +581,7 @@ function doGet(e) {
                 code: 'GR203',
                 name: 'Bodega GR203',
                 shortName: 'GR203',
-                operators: ['Danny Espinoza', 'Jonathan Torres', 'Leonardo Yaguana', 'Josue Cevallos', 'Alex Villamar']
+                operators: ['Davis Gaibor', 'Jonathan Torres', 'Leonardo Yaguana', 'Josue Cevallos', 'Alex Villamar']
             }
         };
 
@@ -603,6 +591,7 @@ function doGet(e) {
         const urlParams = new URLSearchParams(window.location.search);
         let currentWarehouse = urlParams.get('bodega') || localStorage.getItem('logitime_current_warehouse') || 'GENERAL';
         if (!WAREHOUSES[currentWarehouse]) currentWarehouse = 'GENERAL';
+        let currentMonthFilter = 'ALL';
 
         let allDispatches = JSON.parse(localStorage.getItem('logitime_dispatches_v2')) || [];
         // Migrar registros antiguos si existen
@@ -614,14 +603,94 @@ function doGet(e) {
 
         let webhookUrl = urlParams.get('sheets') || DEFAULT_WEBHOOK_URL || localStorage.getItem('logitime_webhook') || "";
         
-        let timerInterval = null;
-        let elapsedSeconds = 0;
-        let timerStartTime = null;
-        let isRunning = false;
         let peaksChartInstance = null;
 
+        // Parsear fecha "DD/MM/YYYY" o "YYYY-MM-DD" para extraer mes y semana del mes (1-5)
+        function parseRecordDateInfo(dateStr) {
+            if (!dateStr) {
+                const now = new Date();
+                return {
+                    monthKey: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`,
+                    weekOfMonth: Math.ceil(now.getDate() / 7)
+                };
+            }
+            const clean = String(dateStr).trim().split(' ')[0];
+            let day = 1, month = 1, year = new Date().getFullYear();
+
+            if (clean.includes('/')) {
+                const parts = clean.split('/').map(Number);
+                if (parts.length >= 3) {
+                    day = parts[0];
+                    month = parts[1];
+                    year = parts[2] < 100 ? 2000 + parts[2] : parts[2];
+                }
+            } else if (clean.includes('-')) {
+                const parts = clean.split('-').map(Number);
+                if (parts.length >= 3) {
+                    year = parts[0];
+                    month = parts[1];
+                    day = parts[2];
+                }
+            }
+
+            if (isNaN(day) || day < 1) day = 1;
+            if (isNaN(month) || month < 1 || month > 12) month = new Date().getMonth() + 1;
+            if (isNaN(year)) year = new Date().getFullYear();
+
+            const monthKey = `${year}-${String(month).padStart(2, '0')}`;
+            const weekOfMonth = Math.min(Math.ceil(day / 7), 5);
+            return { monthKey, weekOfMonth };
+        }
+
+        function formatMonthLabel(monthKey) {
+            const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+            const [y, m] = monthKey.split('-').map(Number);
+            if (!y || !m) return monthKey;
+            return `${monthNames[m - 1]} ${y}`;
+        }
+
+        function populateMonthSelector() {
+            const selectEl = document.getElementById('month-filter');
+            if (!selectEl) return;
+
+            const warehouseRecords = allDispatches.filter(d => (d.warehouse || 'GENERAL') === currentWarehouse);
+            const monthSet = new Set();
+            warehouseRecords.forEach(d => {
+                const { monthKey } = parseRecordDateInfo(d.date);
+                monthSet.add(monthKey);
+            });
+
+            const sortedMonths = Array.from(monthSet).sort().reverse();
+            const previousSelection = currentMonthFilter;
+
+            let optionsHtml = `<option value="ALL">Todos los meses</option>`;
+            sortedMonths.forEach(mKey => {
+                optionsHtml += `<option value="${mKey}">${formatMonthLabel(mKey)}</option>`;
+            });
+            selectEl.innerHTML = optionsHtml;
+
+            if (previousSelection !== 'ALL' && sortedMonths.includes(previousSelection)) {
+                selectEl.value = previousSelection;
+            } else {
+                currentMonthFilter = 'ALL';
+                selectEl.value = 'ALL';
+            }
+        }
+
+        function changeMonthFilter(monthKey) {
+            currentMonthFilter = monthKey;
+            refreshUI(false);
+            const label = monthKey === 'ALL' ? 'Todos los meses' : formatMonthLabel(monthKey);
+            showToast(`Mostrando información de: ${label}`, 'info');
+        }
+
         function getActiveDispatches() {
-            return allDispatches.filter(d => (d.warehouse || 'GENERAL') === currentWarehouse);
+            return allDispatches.filter(d => {
+                const sameWarehouse = (d.warehouse || 'GENERAL') === currentWarehouse;
+                if (!sameWarehouse) return false;
+                if (currentMonthFilter === 'ALL') return true;
+                return parseRecordDateInfo(d.date).monthKey === currentMonthFilter;
+            });
         }
 
         function saveAllDispatchesToStorage() {
@@ -631,6 +700,7 @@ function doGet(e) {
         function changeWarehouse(warehouseCode) {
             if (!WAREHOUSES[warehouseCode]) return;
             currentWarehouse = warehouseCode;
+            currentMonthFilter = 'ALL';
             localStorage.setItem('logitime_current_warehouse', warehouseCode);
             
             const wh = WAREHOUSES[currentWarehouse];
@@ -739,12 +809,10 @@ function doGet(e) {
         // ==========================================
         function switchMode(mode) {
             const tabs = {
-                timer: document.getElementById('tab-timer'),
                 manual: document.getElementById('tab-manual'),
                 weight: document.getElementById('tab-weight')
             };
             const panels = {
-                timer: document.getElementById('mode-timer-panel'),
                 manual: document.getElementById('mode-manual-panel'),
                 weight: document.getElementById('mode-weight-panel')
             };
@@ -837,139 +905,7 @@ function doGet(e) {
         }
 
         // ==========================================
-        // CRONÓMETRO EN VIVO
-        // ==========================================
-        function startTimer() {
-            const idInput = document.getElementById('dispatch-id').value.trim();
-            if (!idInput) {
-                showToast('Por favor ingresa el N° de Guía o Pedido antes de iniciar.', 'error');
-                document.getElementById('dispatch-id').focus();
-                return;
-            }
-
-            if (isRunning) return;
-            isRunning = true;
-            if (!timerStartTime) {
-                timerStartTime = new Date();
-            }
-
-            document.getElementById('btn-start-timer').disabled = true;
-            document.getElementById('btn-start-timer').classList.add('opacity-50');
-            document.getElementById('btn-stop-timer').disabled = false;
-
-            timerInterval = setInterval(() => {
-                elapsedSeconds++;
-                updateTimerDisplay();
-            }, 1000);
-
-            showToast('Cronómetro iniciado para ' + idInput, 'info');
-        }
-
-        function updateTimerDisplay() {
-            const hrs = Math.floor(elapsedSeconds / 3600);
-            const mins = Math.floor((elapsedSeconds % 3600) / 60);
-            const secs = elapsedSeconds % 60;
-
-            const formatted = [
-                hrs.toString().padStart(2, '0'),
-                mins.toString().padStart(2, '0'),
-                secs.toString().padStart(2, '0')
-            ].join(':');
-
-            document.getElementById('timer-display').textContent = formatted;
-            const totalMinutes = elapsedSeconds / 60;
-            const percentage = Math.min((totalMinutes / TARGET_MAX_MINUTES) * 100, 100);
-            const progressBar = document.getElementById('timer-progress-bar');
-            const statusText = document.getElementById('timer-status-text');
-
-            progressBar.style.width = `${percentage}%`;
-
-            if (totalMinutes < MIN_MINUTES) {
-                progressBar.className = "bg-amber-400 h-full transition-all duration-500";
-                const remainingSecs = Math.ceil((MIN_MINUTES * 60) - elapsedSeconds);
-                statusText.textContent = `Aún no cumple el mínimo (Faltan ${remainingSecs} seg para el minuto)`;
-                statusText.className = "text-xs text-amber-400 mt-2";
-            } else if (totalMinutes <= TARGET_MAX_MINUTES) {
-                progressBar.className = "bg-emerald-500 h-full transition-all duration-500";
-                statusText.textContent = "Dentro del rango óptimo (1 - 120 min). Listo para finalizar.";
-                statusText.className = "text-xs text-emerald-400 mt-2";
-            } else {
-                const excess = Math.round(totalMinutes - TARGET_MAX_MINUTES);
-                progressBar.className = "bg-red-500 h-full transition-all duration-500 animate-pulse";
-                statusText.textContent = `⚠️ EXCESO DE TIEMPO (+${excess} min sobre las 2 horas). Se guardará en rojo.`;
-                statusText.className = "text-xs text-red-400 font-semibold mt-2";
-            }
-        }
-
-        function simulateMinutes(mins) {
-            const idInput = document.getElementById('dispatch-id').value.trim();
-            if (!idInput) {
-                document.getElementById('dispatch-id').value = 'DSP-' + Math.floor(1000 + Math.random() * 9000);
-            }
-            if (!timerStartTime) {
-                timerStartTime = new Date(Date.now() - mins * 60000);
-            }
-            elapsedSeconds = mins * 60;
-            updateTimerDisplay();
-            document.getElementById('btn-stop-timer').disabled = false;
-            showToast(`Simulados ${mins} minutos en el reloj.`, 'info');
-        }
-
-        function resetTimer() {
-            clearInterval(timerInterval);
-            isRunning = false;
-            elapsedSeconds = 0;
-            timerStartTime = null;
-            updateTimerDisplay();
-            document.getElementById('timer-status-text').textContent = "Listo para iniciar despacho";
-            document.getElementById('timer-status-text').className = "text-xs text-slate-400 mt-2";
-            document.getElementById('btn-start-timer').disabled = false;
-            document.getElementById('btn-start-timer').classList.remove('opacity-50');
-            document.getElementById('btn-stop-timer').disabled = true;
-        }
-
-        async function stopAndSaveTimer() {
-            const durationMinutes = Math.round(elapsedSeconds / 60);
-
-            if (durationMinutes < MIN_MINUTES) {
-                showToast(`Tiempo insuficiente (${durationMinutes} min). El mínimo permitido es de ${MIN_MINUTES} minuto.`, 'error');
-                return;
-            }
-
-            const id = document.getElementById('dispatch-id').value.trim();
-            const client = document.getElementById('dispatch-client').value.trim() || 'Cliente General';
-            const operator = document.getElementById('dispatch-operator').value || WAREHOUSES[currentWarehouse].operators[0];
-            const notes = document.getElementById('dispatch-notes').value.trim();
-            const weightData = getCurrentWeightData();
-            const endTimeObj = new Date();
-            const startTimeObj = timerStartTime || new Date(endTimeObj.getTime() - durationMinutes * 60000);
-
-            await registerDispatch({
-                id,
-                warehouse: currentWarehouse,
-                warehouseName: WAREHOUSES[currentWarehouse].name,
-                client,
-                operator,
-                notes,
-                date: endTimeObj.toLocaleDateString('es-EC'),
-                startTime: formatTime(startTimeObj),
-                endTime: formatTime(endTimeObj),
-                hourSlot: startTimeObj.getHours(),
-                duration: durationMinutes,
-                weightLabel: weightData.weightLabel,
-                weightKg: weightData.weightKg,
-                weightTon: weightData.weightTon
-            });
-
-            resetTimer();
-            document.getElementById('dispatch-id').value = '';
-            document.getElementById('dispatch-client').value = '';
-            document.getElementById('dispatch-notes').value = '';
-            clearWeightInputs();
-        }
-
-        // ==========================================
-        // INGRESO MANUAL
+        // INGRESO DE DESPACHO
         // ==========================================
         function checkManualExcess(val) {
             const duration = parseInt(val, 10);
@@ -1087,11 +1023,92 @@ function doGet(e) {
         // ==========================================
         // DASHBOARD, GRÁFICOS Y KPIs
         // ==========================================
-        function refreshUI() {
+        function refreshUI(rebuildMonths = true) {
+            if (rebuildMonths) populateMonthSelector();
             updateKPIs();
+            renderWeeklyAnalysis();
             renderOperatorRanking();
             renderTable();
             renderChart();
+        }
+
+        function renderWeeklyAnalysis() {
+            const container = document.getElementById('weekly-breakdown-container');
+            const badge = document.getElementById('peak-week-badge');
+            const subtitle = document.getElementById('weekly-subtitle');
+            if (!container || !badge) return;
+
+            const activeList = getActiveDispatches();
+            const monthText = currentMonthFilter === 'ALL' ? 'Todos los meses registrados' : formatMonthLabel(currentMonthFilter);
+            if (subtitle) {
+                subtitle.textContent = `Distribución por semana del mes (${monthText})`;
+            }
+
+            const weekRanges = [
+                { week: 1, label: 'Semana 1', days: 'Días 1 - 7', count: 0, totalKg: 0, totalMin: 0 },
+                { week: 2, label: 'Semana 2', days: 'Días 8 - 14', count: 0, totalKg: 0, totalMin: 0 },
+                { week: 3, label: 'Semana 3', days: 'Días 15 - 21', count: 0, totalKg: 0, totalMin: 0 },
+                { week: 4, label: 'Semana 4', days: 'Días 22 - 28', count: 0, totalKg: 0, totalMin: 0 },
+                { week: 5, label: 'Semana 5', days: 'Días 29 - 31', count: 0, totalKg: 0, totalMin: 0 }
+            ];
+
+            activeList.forEach(d => {
+                const { weekOfMonth } = parseRecordDateInfo(d.date);
+                const bucket = weekRanges[weekOfMonth - 1];
+                if (bucket) {
+                    bucket.count++;
+                    bucket.totalKg += (d.weightKg || 0);
+                    bucket.totalMin += (d.duration || 0);
+                }
+            });
+
+            const maxCount = Math.max(...weekRanges.map(w => w.count));
+
+            if (activeList.length === 0 || maxCount === 0) {
+                badge.innerHTML = `<i data-lucide="trending-up" class="w-3.5 h-3.5 text-blue-600"></i><span>Semana más elevada: Sin datos</span>`;
+                container.innerHTML = weekRanges.map(w => `
+                    <div class="p-3 rounded-xl border border-slate-100 bg-slate-50/60 text-center">
+                        <p class="text-xs font-bold text-slate-700">${w.label}</p>
+                        <p class="text-[10px] text-slate-400">${w.days}</p>
+                        <p class="text-lg font-bold text-slate-400 mt-1">0</p>
+                        <p class="text-[10px] text-slate-400">despachos</p>
+                    </div>
+                `).join('');
+                lucide.createIcons();
+                return;
+            }
+
+            // Determinar la semana más elevada (en caso de empate en despachos, desempata por mayor carga en Kg)
+            const sortedWeeks = [...weekRanges].sort((a, b) => b.count - a.count || b.totalKg - a.totalKg);
+            const peakWeek = sortedWeeks[0];
+            const peakPct = Math.round((peakWeek.count / activeList.length) * 100);
+
+            badge.innerHTML = `<i data-lucide="trending-up" class="w-3.5 h-3.5 text-blue-600"></i><span>Más elevada: ${peakWeek.label} (${peakWeek.count} desp. · ${peakPct}%)</span>`;
+
+            container.innerHTML = weekRanges.map(w => {
+                const isPeak = w.week === peakWeek.week && w.count > 0;
+                const cardClass = isPeak
+                    ? 'border-blue-300 bg-blue-50/70 ring-1 ring-blue-200 shadow-sm'
+                    : 'border-slate-100 bg-slate-50/50';
+                const weightLabel = w.totalKg >= 1000 ? `${(w.totalKg / 1000).toFixed(1)} Ton` : `${Math.round(w.totalKg)} Kg`;
+
+                return `
+                    <div class="p-3 rounded-xl border ${cardClass} flex flex-col justify-between transition-all">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-bold ${isPeak ? 'text-blue-900' : 'text-slate-700'}">${w.label}</span>
+                            ${isPeak ? '<span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-blue-600 text-white">Pico</span>' : ''}
+                        </div>
+                        <p class="text-[10px] text-slate-400">${w.days}</p>
+                        <div class="mt-2">
+                            <span class="text-xl font-extrabold ${isPeak ? 'text-blue-700' : (w.count > 0 ? 'text-slate-900' : 'text-slate-400')}">${w.count}</span>
+                            <span class="text-[10px] text-slate-500 ml-0.5">desp.</span>
+                        </div>
+                        <p class="text-[10px] font-medium ${isPeak ? 'text-blue-700' : 'text-slate-500'} mt-0.5">${weightLabel}</p>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
         }
 
         function renderOperatorRanking() {
