@@ -363,18 +363,35 @@
 
                 <!-- Ranking de Colaboración por Responsable -->
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                         <div>
                             <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
                                 <i data-lucide="award" class="w-5 h-5 text-amber-500"></i>
-                                Ranking de Colaboración por Responsable
+                                Ranking Semanal de Colaboración
                             </h3>
-                            <p class="text-xs text-slate-500 mt-0.5">Despachos atendidos, participación (%) y tiempo promedio por colaborador en esta bodega</p>
+                            <p id="ranking-subtitle" class="text-xs text-slate-500 mt-0.5">Índice combinado: 50% cantidad de despachos + 50% peso despachado</p>
                         </div>
-                        <span id="top-operator-badge" class="self-start sm:self-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                            <i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i>
-                            <span>Líder: --</span>
-                        </span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-xl">
+                                <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-slate-600"></i>
+                                <select id="ranking-month-selector" onchange="changeRankingMonth(this.value)" class="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer">
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-xl">
+                                <i data-lucide="calendar-range" class="w-3.5 h-3.5 text-slate-600"></i>
+                                <select id="ranking-week-selector" onchange="changeRankingWeek(this.value)" class="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer">
+                                    <option value="1">Semana 1 (1-7)</option>
+                                    <option value="2">Semana 2 (8-14)</option>
+                                    <option value="3">Semana 3 (15-21)</option>
+                                    <option value="4">Semana 4 (22-28)</option>
+                                    <option value="5">Semana 5 (29-31)</option>
+                                </select>
+                            </div>
+                            <span id="top-operator-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                <i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i>
+                                <span>Líder de la semana: --</span>
+                            </span>
+                        </div>
                     </div>
                     <div id="operators-ranking-container" class="space-y-3">
                         <!-- Barras dinámicas por responsable -->
@@ -597,6 +614,7 @@ function doGet(e) {
         if (!WAREHOUSES[currentWarehouse]) currentWarehouse = 'GENERAL';
         let currentMonthFilter = 'ALL';
         let rankingMonthFilter = 'CURRENT';
+        let rankingWeekFilter = 'CURRENT';
 
         let allDispatches = JSON.parse(localStorage.getItem('logitime_dispatches_v2')) || [];
         // Migrar registros antiguos si existen
@@ -686,10 +704,12 @@ function doGet(e) {
 
         function populateRankingMonthSelector(sortedMonths) {
             const rankSelect = document.getElementById('ranking-month-selector');
+            const weekSelect = document.getElementById('ranking-week-selector');
             if (!rankSelect) return;
 
             const now = new Date();
             const currentSystemMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const currentSystemWeek = Math.min(Math.ceil(now.getDate() / 7), 5);
             const allMonths = Array.from(new Set([currentSystemMonth, ...sortedMonths])).sort().reverse();
 
             rankSelect.innerHTML = allMonths.map(mKey => `<option value="${mKey}">${formatMonthLabel(mKey)}</option>`).join('');
@@ -701,10 +721,31 @@ function doGet(e) {
             }
 
             rankSelect.value = rankingMonthFilter;
+
+            if (weekSelect) {
+                if (!rankingWeekFilter || rankingWeekFilter === 'CURRENT') {
+                    // Detectar la semana más reciente con registros en el mes seleccionado, o la semana actual
+                    const monthRecords = allDispatches.filter(d => (d.warehouse || 'GENERAL') === currentWarehouse && parseRecordDateInfo(d.date).monthKey === rankingMonthFilter);
+                    if (monthRecords.length > 0) {
+                        const weeksWithData = monthRecords.map(d => parseRecordDateInfo(d.date).weekOfMonth);
+                        rankingWeekFilter = String(Math.max(...weeksWithData));
+                    } else {
+                        rankingWeekFilter = String(currentSystemWeek);
+                    }
+                }
+                weekSelect.value = rankingWeekFilter;
+            }
         }
 
         function changeRankingMonth(monthKey) {
             rankingMonthFilter = monthKey;
+            rankingWeekFilter = 'CURRENT';
+            populateRankingMonthSelector([monthKey]);
+            renderOperatorRanking();
+        }
+
+        function changeRankingWeek(weekNum) {
+            rankingWeekFilter = String(weekNum);
             renderOperatorRanking();
         }
 
@@ -712,6 +753,7 @@ function doGet(e) {
             currentMonthFilter = monthKey;
             if (monthKey !== 'ALL') {
                 rankingMonthFilter = monthKey;
+                rankingWeekFilter = 'CURRENT';
             }
             refreshUI(false);
             const rankSelect = document.getElementById('ranking-month-selector');
@@ -740,6 +782,7 @@ function doGet(e) {
             currentWarehouse = warehouseCode;
             currentMonthFilter = 'ALL';
             rankingMonthFilter = 'CURRENT';
+            rankingWeekFilter = 'CURRENT';
             localStorage.setItem('logitime_current_warehouse', warehouseCode);
             
             const wh = WAREHOUSES[currentWarehouse];
@@ -1163,21 +1206,27 @@ function doGet(e) {
             if (!container || !leaderBadge) return;
 
             const wh = WAREHOUSES[currentWarehouse];
+            const now = new Date();
             const targetMonth = (rankingMonthFilter && rankingMonthFilter !== 'CURRENT')
                 ? rankingMonthFilter
-                : `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+                : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const targetWeek = (rankingWeekFilter && rankingWeekFilter !== 'CURRENT')
+                ? parseInt(rankingWeekFilter, 10)
+                : Math.min(Math.ceil(now.getDate() / 7), 5);
 
             const activeList = allDispatches.filter(d => {
                 const sameWarehouse = (d.warehouse || 'GENERAL') === currentWarehouse;
                 if (!sameWarehouse) return false;
-                return parseRecordDateInfo(d.date).monthKey === targetMonth;
+                const info = parseRecordDateInfo(d.date);
+                return info.monthKey === targetMonth && info.weekOfMonth === targetWeek;
             });
 
             if (subtitleEl) {
-                subtitleEl.textContent = `Participación correspondiente a ${formatMonthLabel(targetMonth)} en ${wh.name}`;
+                subtitleEl.textContent = `Semana ${targetWeek} de ${formatMonthLabel(targetMonth)} · Índice combinado (50% despachos + 50% peso movido)`;
             }
 
             const totalDispatches = activeList.length;
+            const totalWeekKg = activeList.reduce((acc, d) => acc + (d.weightKg || 0), 0);
 
             // Combinar los responsables oficiales de la bodega + cualquiera que venga de Sheets
             const operatorNames = [...wh.operators];
@@ -1192,22 +1241,38 @@ function doGet(e) {
                 const count = items.length;
                 const avgMin = count > 0 ? Math.round(items.reduce((acc, i) => acc + i.duration, 0) / count) : 0;
                 const totalKg = items.reduce((acc, i) => acc + (i.weightKg || 0), 0);
-                const pct = totalDispatches > 0 ? Math.round((count / totalDispatches) * 100) : 0;
-                return { name, count, avgMin, totalKg, pct };
+                
+                const dispatchShare = totalDispatches > 0 ? (count / totalDispatches) * 100 : 0;
+                const weightShare = totalWeekKg > 0 ? (totalKg / totalWeekKg) * 100 : 0;
+                
+                // Si hay peso registrado en la semana, pondera 50% despachos y 50% peso; si todos tienen 0 Kg, usa 100% despachos
+                const combinedScore = totalWeekKg > 0
+                    ? Math.round((dispatchShare * 0.5) + (weightShare * 0.5))
+                    : Math.round(dispatchShare);
+
+                return {
+                    name,
+                    count,
+                    avgMin,
+                    totalKg,
+                    dispatchPct: Math.round(dispatchShare),
+                    weightPct: Math.round(weightShare),
+                    pct: combinedScore
+                };
             });
 
-            // Ordenar de mayor a menor cantidad de despachos
-            stats.sort((a, b) => b.count - a.count || a.avgMin - b.avgMin);
+            // Ordenar por mayor Índice de Participación Combinado (desempata por mayor carga en Kg y luego por cantidad)
+            stats.sort((a, b) => b.pct - a.pct || b.totalKg - a.totalKg || b.count - a.count);
 
             if (totalDispatches === 0 || stats[0].count === 0) {
-                leaderBadge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Líder del mes: Sin registros</span>`;
-                container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Aún no hay despachos registrados en ${formatMonthLabel(targetMonth)} para ${wh.name}.</p>`;
+                leaderBadge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Líder Semana ${targetWeek}: Sin registros</span>`;
+                container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Aún no hay despachos registrados en la Semana ${targetWeek} de ${formatMonthLabel(targetMonth)} para ${wh.name}.</p>`;
                 lucide.createIcons();
                 return;
             }
 
             const top = stats[0];
-            leaderBadge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Líder del mes: ${top.name} (${top.count})</span>`;
+            leaderBadge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Líder Semana ${targetWeek}: ${top.name} (${top.pct}%)</span>`;
 
             container.innerHTML = stats.map((op, idx) => {
                 const isFirst = idx === 0 && op.count > 0;
@@ -1216,23 +1281,28 @@ function doGet(e) {
                 const weightText = op.totalKg >= 1000 ? `${(op.totalKg / 1000).toFixed(2)} Ton` : `${op.totalKg.toLocaleString('es-EC')} Kg`;
 
                 return `
-                    <div class="p-3 rounded-xl border ${cardBorder} transition-all">
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-1.5">
+                    <div class="p-3.5 rounded-xl border ${cardBorder} transition-all">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
                             <div class="flex items-center gap-2">
                                 <span class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${isFirst ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-700'}">
                                     ${idx + 1}
                                 </span>
                                 <span class="font-bold text-slate-800">${op.name}</span>
-                                ${isFirst ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">★ Líder del Mes</span>' : ''}
+                                ${isFirst ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">★ Mayor Participación</span>' : ''}
                             </div>
-                            <div class="flex items-center gap-3 text-slate-600">
-                                <span><strong>${op.count}</strong> despachos (${op.pct}%)</span>
-                                <span class="text-slate-300">|</span>
-                                <span>Prom: <strong>${op.avgMin} min</strong></span>
-                                <span class="text-slate-300 hidden sm:inline">|</span>
-                                <span class="hidden sm:inline">Carga: <strong>${weightText}</strong></span>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-lg ${isFirst ? 'bg-amber-500 text-white' : 'bg-brand-50 text-brand-700 border border-brand-200'}">
+                                    Participación Total: ${op.pct}%
+                                </span>
                             </div>
                         </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 mb-2">
+                            <span>📦 <strong>${op.count}</strong> despachos (${op.dispatchPct}% del flujo)</span>
+                            <span>⚖️ <strong>${weightText}</strong> (${op.weightPct}% del peso)</span>
+                            <span>⏱️ Prom: <strong>${op.avgMin} min</strong></span>
+                        </div>
+
                         <div class="w-full bg-slate-200/70 h-2 rounded-full overflow-hidden">
                             <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${op.pct}%"></div>
                         </div>
