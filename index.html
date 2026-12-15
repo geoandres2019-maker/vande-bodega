@@ -126,6 +126,12 @@
                     <span>Actualizar</span>
                 </button>
 
+                <!-- Botón Reporte Gerencial Imprimible / PDF -->
+                <button onclick="openExecutiveReportPDF()" class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors shadow-sm" title="Generar Reporte Gerencial de Cierre de Turno en PDF">
+                    <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Reporte PDF</span>
+                </button>
+
                 <!-- Botón Configuración Google Sheets -->
                 <button onclick="toggleModal('sheets-modal')" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors border border-slate-200">
                     <i data-lucide="sheet" class="w-4 h-4 text-emerald-600"></i>
@@ -278,27 +284,39 @@
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Fecha *</label>
-                                    <input type="date" id="manual-date" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-brand-500 outline-none">
+                                    <input type="date" id="manual-date" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Hora Inicio *</label>
-                                    <input type="time" id="manual-start-time" oninput="updateCalculatedDurationPreview()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-brand-500 outline-none">
+                                    <input type="time" id="manual-start-time" oninput="updateCalculatedDurationPreview()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none">
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">Hora Fin *</label>
-                                    <input type="time" id="manual-end-time" oninput="updateCalculatedDurationPreview()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-brand-500 outline-none transition-colors">
+                                    <input type="time" id="manual-end-time" oninput="updateCalculatedDurationPreview()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 outline-none transition-colors">
                                 </div>
                             </div>
 
-                            <!-- Duración Calculada Automáticamente -->
-                            <div id="calculated-duration-banner" class="bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between transition-colors">
-                                <span class="text-xs font-medium text-slate-600 flex items-center gap-1.5">
-                                    <i data-lucide="timer" class="w-4 h-4 text-brand-600"></i>
-                                    Duración calculada:
-                                </span>
-                                <span id="calculated-duration-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white text-slate-800 border border-slate-200">
-                                    30 min
-                                </span>
+                            <!-- Duración Calculada Automáticamente y Semáforo de Productividad -->
+                            <div id="calculated-duration-banner" class="bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 space-y-2 transition-colors">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-medium text-slate-600 flex items-center gap-1.5">
+                                        <i data-lucide="timer" class="w-4 h-4 text-brand-600"></i>
+                                        Duración calculada:
+                                    </span>
+                                    <span id="calculated-duration-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white text-slate-800 border border-slate-200">
+                                        30 min
+                                    </span>
+                                </div>
+                                <!-- Semáforo Visual de Productividad (Meta >= 0.25 Ton/h) -->
+                                <div class="pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-medium text-slate-600 flex items-center gap-1.5">
+                                        <i data-lucide="gauge" class="w-3.5 h-3.5 text-indigo-600"></i>
+                                        Productividad estimada:
+                                    </span>
+                                    <span id="productivity-traffic-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                                        Ingresa peso (Meta ≥ 0.25 Ton/h)
+                                    </span>
+                                </div>
                             </div>
 
                             <div id="manual-info-box" class="bg-blue-50/70 border border-blue-100 rounded-xl p-3 flex items-start gap-2.5 transition-colors">
@@ -1028,6 +1046,8 @@ function doGet(e) {
             summaryBadge.textContent = rawVal > 0 
                 ? `${weightKg.toLocaleString('es-EC')} Kg (${weightTon.toFixed(2)} Ton)`
                 : '0 Kg (0.00 Ton)';
+
+            updateCalculatedDurationPreview();
         }
 
         function calculatePackagesWeight() {
@@ -1068,102 +1088,54 @@ function doGet(e) {
         // ==========================================
         function computeDurationFromTimes(startStr, endStr) {
             if (!startStr || !endStr) return null;
-            const [sH, sM] = startStr.split(':').map(Number);
-            const [eH, eM] = endStr.split(':').map(Number);
-            if (isNaN(sH) || isNaN(sM) || isNaN(eH) || isNaN(eM)) return null;
-
-            const startTotal = sH * 60 + sM;
-            let endTotal = eH * 60 + eM;
-            if (endTotal < startTotal) {
-                endTotal += 24 * 60; // Si cruza medianoche
-            }
-            return endTotal - startTotal;
-        }
-
-        function updateCalculatedDurationPreview() {
-            const startTimeStr = document.getElementById('manual-start-time').value;
-            const endTimeStr = document.getElementById('manual-end-time').value;
-            const badgeEl = document.getElementById('calculated-duration-badge');
-            const bannerEl = document.getElementById('calculated-duration-banner');
-            const endInputEl = document.getElementById('manual-end-time');
-            const boxEl = document.getElementById('manual-info-box');
-            const textEl = document.getElementById('manual-info-text');
-
-            const duration = computeDurationFromTimes(startTimeStr, endTimeStr);
-
-            if (duration === null) {
-                badgeEl.textContent = '-- min';
-                badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-white text-slate-800 border border-slate-200';
-                bannerEl.className = 'bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between transition-colors';
-                endInputEl.classList.remove('border-red-400', 'text-red-700', 'bg-red-50/40');
-                return;
-            }
-
-            const hrs = Math.floor(duration / 60);
-            const mins = duration % 60;
-            const formattedText = hrs > 0 ? `${duration} min (${hrs}h ${mins}m)` : `${duration} min`;
-            badgeEl.textContent = formattedText;
-
-            if (duration < MIN_MINUTES) {
-                badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 border border-amber-300';
-                bannerEl.className = 'bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between transition-colors';
-                endInputEl.classList.remove('border-red-400', 'text-red-700', 'bg-red-50/40');
-            } else if (duration > TARGET_MAX_MINUTES) {
-                const excess = duration - TARGET_MAX_MINUTES;
-                badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-red-600 text-white';
-                bannerEl.className = 'bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between transition-colors';
-                endInputEl.classList.add('border-red-400', 'text-red-700', 'bg-red-50/40');
-                boxEl.className = 'bg-red-50 border border-red-200 rounded-xl p-3 flex items-start gap-2.5 transition-colors';
-                textEl.className = 'text-xs text-red-700 font-medium';
-                textEl.innerHTML = `⚠️ <strong>Alerta de Exceso:</strong> La diferencia entre inicio y fin es de <strong>${duration} minutos</strong> (+${excess} min sobre el límite de 2 horas). Se marcará en rojo.`;
-            } else {
-                badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-600 text-white';
-                bannerEl.className = 'bg-emerald-50/70 border border-emerald-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between transition-colors';
-                endInputEl.classList.remove('border-red-400', 'text-red-700', 'bg-red-50/40');
-                boxEl.className = 'bg-blue-50/70 border border-blue-100 rounded-xl p-3 flex items-start gap-2.5 transition-colors';
-                textEl.className = 'text-xs text-blue-800';
-                textEl.innerHTML = `Ingresa la <strong>Hora de Inicio</strong> y la <strong>Hora de Fin</strong>. La meta máxima es de <strong>120 minutos (2 horas)</strong>; si supera ese tiempo se marcará en <strong class="text-red-600">rojo como Exceso de Tiempo</strong>.`;
-            }
+            const [sh, sm] = startStr.split(':').map(Number);
+            const [eh, em] = endStr.split(':').map(Number);
+            if (isNaN(sh) || isNaN(sm) || isNaN(eh) || isNaN(em)) return null;
+            const startTotalMins = (sh * 60) + sm;
+            const endTotalMins = (eh * 60) + em;
+            return endTotalMins - startTotalMins;
         }
 
         async function saveManualDispatch() {
+            const wh = WAREHOUSES[currentWarehouse];
             const id = document.getElementById('dispatch-id').value.trim();
             const client = document.getElementById('dispatch-client').value.trim() || 'Cliente General';
-            const operator = document.getElementById('dispatch-operator').value;
+            const operator = document.getElementById('dispatch-operator').value || wh.operators[0];
             const notes = document.getElementById('dispatch-notes').value.trim();
             const weightData = getCurrentWeightData();
             const dateInputVal = document.getElementById('manual-date').value;
             const startTimeStr = document.getElementById('manual-start-time').value;
             const endTimeStr = document.getElementById('manual-end-time').value;
-            const duration = computeDurationFromTimes(startTimeStr, endTimeStr);
 
             if (!id) {
                 showToast('Ingresa el N° de Guía o Pedido.', 'error');
-                return;
-            }
-            if (!dateInputVal) {
-                showToast('Selecciona la fecha del despacho.', 'error');
+                document.getElementById('dispatch-id').focus();
                 return;
             }
             if (!startTimeStr || !endTimeStr) {
                 showToast('Selecciona tanto la Hora de Inicio como la Hora de Fin.', 'error');
                 return;
             }
+
+            const duration = computeDurationFromTimes(startTimeStr, endTimeStr);
             if (duration === null || duration < MIN_MINUTES) {
-                showToast(`La Hora de Fin debe ser al menos ${MIN_MINUTES} minuto después de la Hora de Inicio.`, 'error');
+                showToast(`La Hora de Fin debe ser al menos ${MIN_MINUTES} minuto mayor que la Hora de Inicio.`, 'error');
                 return;
             }
 
-            const [hours, minutes] = startTimeStr.split(':').map(Number);
-            const [y, m, d] = dateInputVal.split('-').map(Number);
-            const startDate = new Date(y, m - 1, d, hours, minutes, 0, 0);
+            const [hours] = startTimeStr.split(':').map(Number);
+            let formattedDate = new Date().toLocaleDateString('es-EC');
+            if (dateInputVal && dateInputVal.includes('-')) {
+                const [y, m, d] = dateInputVal.split('-');
+                formattedDate = `${d}/${m}/${y}`;
+            }
 
             await registerDispatch({
                 id,
                 client,
                 operator,
                 notes,
-                date: startDate.toLocaleDateString('es-EC'),
+                date: formattedDate,
                 startTime: startTimeStr,
                 endTime: endTimeStr,
                 hourSlot: hours,
@@ -1177,6 +1149,11 @@ function doGet(e) {
             document.getElementById('dispatch-client').value = '';
             document.getElementById('dispatch-notes').value = '';
             clearWeightInputs();
+
+            const now = new Date();
+            document.getElementById('manual-start-time').value = now.toTimeString().slice(0, 5);
+            const nextEnd = new Date(now.getTime() + 30 * 60000);
+            document.getElementById('manual-end-time').value = nextEnd.toTimeString().slice(0, 5);
             updateCalculatedDurationPreview();
         }
 
@@ -1227,10 +1204,84 @@ function doGet(e) {
         }
 
         // ==========================================
-        // 4. DASHBOARD, GRÁFICOS, KPIs Y RANKING
+        function updateCalculatedDurationPreview() {
+            const startTimeStr = document.getElementById('manual-start-time').value;
+            const endTimeStr = document.getElementById('manual-end-time').value;
+            const badgeEl = document.getElementById('calculated-duration-badge');
+            const bannerEl = document.getElementById('calculated-duration-banner');
+            const endInputEl = document.getElementById('manual-end-time');
+            const boxEl = document.getElementById('manual-info-box');
+            const textEl = document.getElementById('manual-info-text');
+            const prodBadgeEl = document.getElementById('productivity-traffic-badge');
+
+            const duration = computeDurationFromTimes(startTimeStr, endTimeStr);
+            const { weightTon } = getCurrentWeightData();
+
+            if (duration === null) {
+                badgeEl.textContent = '-- min';
+                badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-white text-slate-800 border border-slate-200';
+                bannerEl.className = 'bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2.5 space-y-2 transition-colors';
+                endInputEl.classList.remove('border-red-400', 'text-red-700', 'bg-red-50/40');
+                if (prodBadgeEl) {
+                    prodBadgeEl.textContent = 'Ingresa horario y peso';
+                    prodBadgeEl.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700';
+                }
+                return;
+            }
+
+            // Actualizar Semáforo Visual de Productividad (Meta >= 0.25 Ton/h)
+            if (prodBadgeEl) {
+                if (duration < MIN_MINUTES) {
+                    prodBadgeEl.textContent = 'Duración mínima: 1 min';
+                    prodBadgeEl.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
+                } else if (weightTon <= 0) {
+                    prodBadgeEl.textContent = 'Sin peso (Meta ≥ 0.25 Ton/h)';
+                    prodBadgeEl.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700';
+                } else {
+                    const hours = duration / 60;
+                    const estTonPerHour = weightTon / hours;
+                    if (estTonPerHour >= TARGET_TON_PER_MAN_HOUR) {
+                        prodBadgeEl.textContent = `🟢 ${estTonPerHour.toFixed(2)} Ton/h · Cumple meta (≥ 0.25)`;
+                        prodBadgeEl.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
+                    } else {
+                        prodBadgeEl.textContent = `🟡 ${estTonPerHour.toFixed(2)} Ton/h · Bajo meta (< 0.25)`;
+                        prodBadgeEl.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300';
+                    }
+                }
+            }
+
+            const hrs = Math.floor(duration / 60);
+            const mins = duration % 60;
+            const formattedText = hrs > 0 ? `${duration} min (${hrs}h ${mins}m)` : `${duration} min`;
+            badgeEl.textContent = formattedText;
+
+            if (duration < MIN_MINUTES) {
+                badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 border border-amber-300';
+                bannerEl.className = 'bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 space-y-2 transition-colors';
+                endInputEl.classList.remove('border-red-400', 'text-red-700', 'bg-red-50/40');
+            } else if (duration > TARGET_MAX_MINUTES) {
+                const excess = duration - TARGET_MAX_MINUTES;
+                badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-red-600 text-white';
+                bannerEl.className = 'bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 space-y-2 transition-colors';
+                endInputEl.classList.add('border-red-400', 'text-red-700', 'bg-red-50/40');
+                boxEl.className = 'bg-red-50 border border-red-200 rounded-xl p-3 flex items-start gap-2.5 transition-colors';
+                textEl.className = 'text-xs text-red-700 font-medium';
+                textEl.innerHTML = `⚠️ <strong>Alerta de Exceso:</strong> La diferencia entre inicio y fin es de <strong>${duration} minutos</strong> (+${excess} min sobre el límite de 2 horas). Se marcará en rojo.`;
+            } else {
+                badgeEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-600 text-white';
+                bannerEl.className = 'bg-emerald-50/70 border border-emerald-200 rounded-xl px-3.5 py-2.5 space-y-2 transition-colors';
+                endInputEl.classList.remove('border-red-400', 'text-red-700', 'bg-red-50/40');
+                boxEl.className = 'bg-blue-50/70 border border-blue-100 rounded-xl p-3 flex items-start gap-2.5 transition-colors';
+                textEl.className = 'text-xs text-blue-800';
+                textEl.innerHTML = `Ingresa la <strong>Hora de Inicio</strong> y la <strong>Hora de Fin</strong>. La meta máxima es de <strong>120 minutos (2 horas)</strong>; si supera ese tiempo se marcará en <strong class="text-red-600">rojo como Exceso de Tiempo</strong>.`;
+            }
+        }
+
         // ==========================================
-        function refreshUI(rebuildMonthSelector = true) {
-            if (rebuildMonthSelector) {
+        // 4. DASHBOARD, GRÁFICOS, RANKING Y KPIs
+        // ==========================================
+        function refreshUI(rebuildFilters = true) {
+            if (rebuildFilters) {
                 populateMonthSelector();
             }
             updateKPIs();
@@ -1241,62 +1292,63 @@ function doGet(e) {
         }
 
         function updateDailyGoalKPI() {
-            const wh = WAREHOUSES[currentWarehouse];
-            const staffCount = wh.operators.length;
-            const dailyTargetTon = staffCount * DAILY_TON_PER_PERSON;
-
-            const todayInfo = parseRecordDateInfo(new Date().toLocaleDateString('es-EC'));
-            const todayKey = `${todayInfo.dateObj.getFullYear()}-${String(todayInfo.dateObj.getMonth() + 1).padStart(2, '0')}-${String(todayInfo.dateObj.getDate()).padStart(2, '0')}`;
-
-            const todayRecords = allDispatches.filter(d => {
-                if ((d.warehouse || 'GENERAL') !== currentWarehouse) return false;
-                const recInfo = parseRecordDateInfo(d.date);
-                const recKey = `${recInfo.dateObj.getFullYear()}-${String(recInfo.dateObj.getMonth() + 1).padStart(2, '0')}-${String(recInfo.dateObj.getDate()).padStart(2, '0')}`;
-                return recKey === todayKey;
-            });
-
-            const todayKg = todayRecords.reduce((acc, item) => acc + (item.weightKg || 0), 0);
-            const todayTon = todayKg / 1000;
-            const pct = Math.min(Math.round((todayTon / dailyTargetTon) * 100), 100);
-            const metGoal = todayTon >= dailyTargetTon;
-
             const cardEl = document.getElementById('kpi-daily-card');
             const titleEl = document.getElementById('kpi-daily-title');
             const weightEl = document.getElementById('kpi-daily-weight');
             const iconBoxEl = document.getElementById('kpi-daily-icon-box');
             const barEl = document.getElementById('kpi-daily-bar');
             const statusEl = document.getElementById('kpi-daily-status');
+            if (!cardEl || !weightEl || !barEl || !statusEl) return;
 
-            if (!cardEl || !weightEl) return;
+            const wh = WAREHOUSES[currentWarehouse];
+            const staffCount = wh.operators.length;
+            const dailyTargetTon = staffCount * DAILY_TON_PER_PERSON;
 
             if (titleEl) {
                 titleEl.textContent = `Meta Hoy (${staffCount} pers. · 08h-18h)`;
             }
 
-            weightEl.textContent = `${todayTon.toFixed(2)} / ${dailyTargetTon.toFixed(2)} Ton`;
-            barEl.style.width = `${pct}%`;
+            const now = new Date();
+            const todayInfo = parseRecordDateInfo(now.toLocaleDateString('es-EC'));
+            const todayKey = `${todayInfo.dateObj.getFullYear()}-${String(todayInfo.dateObj.getMonth() + 1).padStart(2, '0')}-${String(todayInfo.dateObj.getDate()).padStart(2, '0')}`;
 
-            if (metGoal) {
-                cardEl.className = 'bg-emerald-50/60 p-5 rounded-2xl border border-emerald-200 shadow-sm flex flex-col justify-between transition-colors';
-                iconBoxEl.className = 'w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0';
+            const todayWarehouseRecords = allDispatches.filter(d => {
+                if ((d.warehouse || 'GENERAL') !== currentWarehouse) return false;
+                const recInfo = parseRecordDateInfo(d.date);
+                const recKey = `${recInfo.dateObj.getFullYear()}-${String(recInfo.dateObj.getMonth() + 1).padStart(2, '0')}-${String(recInfo.dateObj.getDate()).padStart(2, '0')}`;
+                return recKey === todayKey;
+            });
+
+            const todayKg = todayWarehouseRecords.reduce((acc, item) => acc + (item.weightKg || 0), 0);
+            const todayTon = todayKg / 1000;
+            const pctRaw = (todayTon / dailyTargetTon) * 100;
+            const pctBar = Math.min(pctRaw, 100);
+            const pctDisplay = Math.round(pctRaw);
+            const goalMet = todayTon >= dailyTargetTon;
+
+            weightEl.textContent = `${todayTon.toFixed(2)} / ${dailyTargetTon.toFixed(2)} Ton`;
+            barEl.style.width = `${pctBar}%`;
+
+            if (goalMet) {
+                const extraTon = (todayTon - dailyTargetTon).toFixed(2);
+                cardEl.className = 'bg-emerald-50/70 p-5 rounded-2xl border border-emerald-300 shadow-sm flex flex-col justify-between transition-colors';
+                iconBoxEl.className = 'w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0';
                 barEl.className = 'bg-emerald-600 h-full transition-all duration-500';
                 statusEl.className = 'text-[11px] font-bold text-emerald-700';
-                statusEl.textContent = `✓ ¡Meta cumplida! (${pct}% · ${(todayTon / staffCount).toFixed(2)} Ton/pers.)`;
+                statusEl.textContent = `✓ ¡Meta cumplida! (${pctDisplay}% · +${extraTon} Ton extra)`;
+            } else if (todayTon > 0) {
+                const remainingTon = (dailyTargetTon - todayTon).toFixed(2);
+                cardEl.className = 'bg-white p-5 rounded-2xl border border-amber-200 shadow-sm flex flex-col justify-between transition-colors';
+                iconBoxEl.className = 'w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0';
+                barEl.className = 'bg-amber-500 h-full transition-all duration-500';
+                statusEl.className = 'text-[11px] font-semibold text-amber-700';
+                statusEl.textContent = `En curso: ${pctDisplay}% (Faltan ${remainingTon} Ton de ${dailyTargetTon.toFixed(2)} Ton)`;
             } else {
-                const remaining = Math.max(dailyTargetTon - todayTon, 0).toFixed(2);
                 cardEl.className = 'bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between transition-colors';
-                iconBoxEl.className = todayTon > 0
-                    ? 'w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0'
-                    : 'w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0';
-                barEl.className = todayTon > 0
-                    ? 'bg-amber-500 h-full transition-all duration-500'
-                    : 'bg-brand-600 h-full transition-all duration-500';
-                statusEl.className = todayTon > 0
-                    ? 'text-[11px] font-semibold text-amber-700'
-                    : 'text-[11px] font-semibold text-slate-500';
-                statusEl.textContent = todayTon > 0
-                    ? `En curso: ${pct}% (Faltan ${remaining} Ton de ${dailyTargetTon.toFixed(2)} Ton)`
-                    : `0% de ${dailyTargetTon.toFixed(2)} Ton (${staffCount} pers. × ${DAILY_TON_PER_PERSON.toFixed(2)} Ton)`;
+                iconBoxEl.className = 'w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0';
+                barEl.className = 'bg-brand-600 h-full transition-all duration-500';
+                statusEl.className = 'text-[11px] font-semibold text-slate-500';
+                statusEl.textContent = `0% de ${dailyTargetTon.toFixed(2)} Ton (${staffCount} pers. × ${DAILY_TON_PER_PERSON.toFixed(2)} Ton)`;
             }
         }
 
@@ -1960,6 +2012,206 @@ function doGet(e) {
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
             showToast(`Excel (.csv) de ${wh.name} descargado correctamente.`, 'success');
+        }
+
+        // ==========================================
+        // 6. REPORTE GERENCIAL IMPRIMIBLE / PDF DE CIERRE DE TURNO
+        // ==========================================
+        function openExecutiveReportPDF() {
+            const wh = WAREHOUSES[currentWarehouse];
+            const activeList = getActiveDispatches();
+            const now = new Date();
+            const generatedAt = `${now.toLocaleDateString('es-EC')} ${now.toTimeString().slice(0, 5)}`;
+
+            const total = activeList.length;
+            const sumDuration = activeList.reduce((acc, i) => acc + (i.duration || 0), 0);
+            const avgDuration = total > 0 ? Math.round(sumDuration / total) : 0;
+            const totalKg = activeList.reduce((acc, i) => acc + (i.weightKg || 0), 0);
+            const totalTon = totalKg / 1000;
+            const totalHours = sumDuration / 60;
+            const tonPerManHour = totalHours > 0 ? (totalTon / totalHours) : 0;
+            const inRangeCount = activeList.filter(d => d.duration <= TARGET_MAX_MINUTES).length;
+            const complianceRate = total > 0 ? Math.round((inRangeCount / total) * 100) : 100;
+
+            // Meta diaria de hoy
+            const staffCount = wh.operators.length;
+            const dailyTargetTon = staffCount * DAILY_TON_PER_PERSON;
+            const todayInfo = parseRecordDateInfo(now.toLocaleDateString('es-EC'));
+            const todayKey = `${todayInfo.dateObj.getFullYear()}-${String(todayInfo.dateObj.getMonth() + 1).padStart(2, '0')}-${String(todayInfo.dateObj.getDate()).padStart(2, '0')}`;
+            const todayKg = allDispatches
+                .filter(d => (d.warehouse || 'GENERAL') === currentWarehouse)
+                .filter(d => {
+                    const r = parseRecordDateInfo(d.date);
+                    return `${r.dateObj.getFullYear()}-${String(r.dateObj.getMonth() + 1).padStart(2, '0')}-${String(r.dateObj.getDate()).padStart(2, '0')}` === todayKey;
+                })
+                .reduce((acc, i) => acc + (i.weightKg || 0), 0);
+            const todayTon = todayKg / 1000;
+            const dailyPct = Math.round((todayTon / dailyTargetTon) * 100);
+
+            // Resumen por colaborador en el periodo filtrado
+            const opRowsHtml = wh.operators.map(name => {
+                const items = activeList.filter(d => d.operator === name);
+                const count = items.length;
+                const opKg = items.reduce((acc, i) => acc + (i.weightKg || 0), 0);
+                const opTon = opKg / 1000;
+                const opMins = items.reduce((acc, i) => acc + (i.duration || 0), 0);
+                const opAvg = count > 0 ? Math.round(opMins / count) : 0;
+                const opTonH = opMins > 0 ? (opTon / (opMins / 60)) : 0;
+                const dispatchShare = total > 0 ? (count / total) * 100 : 0;
+                const weightShare = totalKg > 0 ? (opKg / totalKg) * 100 : 0;
+                const partPct = totalKg > 0 ? Math.round((dispatchShare * 0.5) + (weightShare * 0.5)) : Math.round(dispatchShare);
+
+                return `
+                    <tr>
+                        <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;font-weight:600;">${name}</td>
+                        <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:center;">${count}</td>
+                        <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:right;">${opTon.toFixed(2)} Ton</td>
+                        <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:center;">${opAvg} min</td>
+                        <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:center;font-weight:600;color:${opTonH >= TARGET_TON_PER_MAN_HOUR ? '#047857' : '#b45309'};">${opTonH.toFixed(2)} Ton/h</td>
+                        <td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:center;font-weight:700;">${partPct}%</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const detailRowsHtml = activeList.length > 0 ? activeList.map(d => {
+                const isExcess = d.duration > TARGET_MAX_MINUTES;
+                return `
+                    <tr style="${isExcess ? 'background:#fef2f2;' : ''}">
+                        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-weight:600;">${d.id}</td>
+                        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">${d.client || 'Cliente General'}</td>
+                        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;">${d.operator}</td>
+                        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;">${d.date}</td>
+                        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;">${cleanTimeString(d.startTime)} - ${cleanTimeString(d.endTime)}</td>
+                        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;">${d.weightLabel || '0 Kg'}</td>
+                        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-weight:600;color:${isExcess ? '#b91c1c' : '#047857'};">${d.duration} min</td>
+                        <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:11px;color:#475569;">${d.notes || '-'}</td>
+                    </tr>
+                `;
+            }).join('') : `<tr><td colspan="8" style="padding:16px;text-align:center;color:#64748b;">No hay despachos en el filtro seleccionado.</td></tr>`;
+
+            const monthLabel = currentMonthFilter === 'ALL' ? 'Todos los meses' : formatMonthLabel(currentMonthFilter);
+            const dayLabel = currentDayFilter === 'ALL' ? 'Lunes a Sábado' : (DAY_NAMES_MAP[currentDayFilter] || '');
+
+            const printWindow = window.open('', '_blank', 'width=1024,height=800');
+            if (!printWindow) {
+                showToast('Permite las ventanas emergentes para abrir el Reporte PDF.', 'error');
+                return;
+            }
+
+            printWindow.document.write(`
+                <!DOCTYPE html>
+                <html lang="es">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Reporte Gerencial Cierre de Turno - ${wh.name}</title>
+                    <style>
+                        body { font-family: 'Inter', Arial, sans-serif; color: #0f172a; margin: 0; padding: 24px; background: #fff; }
+                        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f172a; padding-bottom: 14px; margin-bottom: 20px; }
+                        .brand-box { display: flex; align-items: center; gap: 14px; }
+                        .graiman-badge { background: #000; color: #fff; padding: 8px 14px; border-radius: 10px; font-weight: 800; font-size: 13px; letter-spacing: 0.8px; line-height: 1.2; }
+                        .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 22px; }
+                        .kpi-card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 12px; background: #f8fafc; }
+                        .kpi-title { font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700; }
+                        .kpi-val { font-size: 18px; font-weight: 800; color: #0f172a; margin-top: 4px; }
+                        .kpi-sub { font-size: 10px; color: #475569; margin-top: 2px; }
+                        h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: #1e293b; border-left: 4px solid #2563eb; padding-left: 8px; margin: 18px 0 10px; }
+                        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+                        th { background: #f1f5f9; color: #334155; font-size: 10px; text-transform: uppercase; padding: 8px; border-bottom: 2px solid #cbd5e1; text-align: left; }
+                        .signatures { display: grid; grid-template-columns: repeat(2, 1fr); gap: 40px; margin-top: 42px; }
+                        .sig-line { border-top: 1px solid #475569; padding-top: 6px; text-align: center; font-size: 11px; color: #475569; }
+                        .no-print { margin-bottom: 16px; display: flex; justify-content: flex-end; gap: 10px; }
+                        .btn-print { background: #2563eb; color: #fff; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; }
+                        @media print { .no-print { display: none; } body { padding: 0; } }
+                    </style>
+                </head>
+                <body>
+                    <div class="no-print">
+                        <button class="btn-print" onclick="window.print()">🖨️ Imprimir / Guardar como PDF</button>
+                    </div>
+
+                    <div class="header">
+                        <div class="brand-box">
+                            <div class="graiman-badge">GRUPO INDUSTRIAL<br>GRAIMAN</div>
+                            <div>
+                                <div style="font-size:18px;font-weight:800;">LOGIXPRES · Reporte Gerencial de Despachos</div>
+                                <div style="font-size:12px;color:#475569;"><strong>${wh.name}</strong> (${staffCount} colaboradores) · Filtro: ${monthLabel} · ${dayLabel}</div>
+                            </div>
+                        </div>
+                        <div style="text-align:right;font-size:11px;color:#475569;">
+                            <div><strong>Fecha emisión:</strong> ${generatedAt}</div>
+                            <div><strong>Jornada estándar:</strong> 08:00 - 18:00 (Meta 0.25 Ton/h)</div>
+                        </div>
+                    </div>
+
+                    <div class="kpi-grid">
+                        <div class="kpi-card">
+                            <div class="kpi-title">Total Despachos</div>
+                            <div class="kpi-val">${total}</div>
+                            <div class="kpi-sub">Cumplimiento ≤120m: ${complianceRate}%</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-title">Tiempo Promedio</div>
+                            <div class="kpi-val">${avgDuration} min</div>
+                            <div class="kpi-sub">Meta máx: 120 min/pedido</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-title">Carga Total Movida</div>
+                            <div class="kpi-val">${totalTon.toFixed(2)} Ton</div>
+                            <div class="kpi-sub">${Math.round(totalKg).toLocaleString('es-EC')} Kg netos</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-title">Hora-Hombre Real</div>
+                            <div class="kpi-val" style="color:${tonPerManHour >= TARGET_TON_PER_MAN_HOUR ? '#047857' : '#b45309'};">${tonPerManHour.toFixed(2)} Ton/h</div>
+                            <div class="kpi-sub">Meta: ≥ ${TARGET_TON_PER_MAN_HOUR.toFixed(2)} Ton/h</div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-title">Meta Hoy (${staffCount} pers.)</div>
+                            <div class="kpi-val">${todayTon.toFixed(2)} / ${dailyTargetTon.toFixed(2)} Ton</div>
+                            <div class="kpi-sub">Avance del día: ${dailyPct}%</div>
+                        </div>
+                    </div>
+
+                    <h2>Desempeño y Participación por Colaborador</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Responsable</th>
+                                <th style="text-align:center;">Despachos</th>
+                                <th style="text-align:right;">Peso Movido</th>
+                                <th style="text-align:center;">Tiempo Prom.</th>
+                                <th style="text-align:center;">Productividad (Meta ≥ 0.25)</th>
+                                <th style="text-align:center;">Participación</th>
+                            </tr>
+                        </thead>
+                        <tbody>${opRowsHtml}</tbody>
+                    </table>
+
+                    <h2>Detalle de Despachos del Periodo (${total} registros)</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Guía / Pedido</th>
+                                <th>Cliente</th>
+                                <th>Responsable</th>
+                                <th style="text-align:center;">Fecha</th>
+                                <th style="text-align:center;">Horario</th>
+                                <th style="text-align:right;">Carga</th>
+                                <th style="text-align:center;">Duración</th>
+                                <th>Novedades</th>
+                            </tr>
+                        </thead>
+                        <tbody>${detailRowsHtml}</tbody>
+                    </table>
+
+                    <div class="signatures">
+                        <div class="sig-line">Responsable de Turno · ${wh.name}</div>
+                        <div class="sig-line">Supervisión / Jefatura Logística · Grupo Industrial Graiman</div>
+                    </div>
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.focus();
         }
 
         function formatTime(dateObj) {
