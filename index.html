@@ -455,7 +455,7 @@
                                 <i data-lucide="award" class="w-4 h-4 text-amber-500"></i>
                                 Ranking Semanal de Colaboración por Responsable
                             </h3>
-                            <p id="ranking-subtitle" class="text-xs text-slate-500 mt-0.5">Participación semanal (50% despachos + 50% peso movido)</p>
+                            <p id="ranking-subtitle" class="text-xs text-slate-500 mt-0.5">Mayor participación = Más órdenes armadas (50%) + Más peso movido (50%)</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-xl">
@@ -1468,7 +1468,7 @@ function doGet(e) {
                 : (targetMondayKey === currentMondayInfo.mondayKey ? currentMondayInfo.weekRangeLabel : targetMondayKey);
 
             if (subtitle) {
-                subtitle.textContent = `Participación (${targetWeekLabel}) — 50% despachos + 50% peso movido`;
+                subtitle.textContent = `(${targetWeekLabel}) · Mayor participación = Órdenes armadas (50%) + Peso movido (50%)`;
             }
 
             const totalDispatchesCount = weeklyList.length;
@@ -1485,9 +1485,10 @@ function doGet(e) {
 
                 const dispatchShare = totalDispatchesCount > 0 ? (count / totalDispatchesCount) * 100 : 0;
                 const weightShare = totalWarehouseKg > 0 ? (totalKg / totalWarehouseKg) * 100 : 0;
+                // Participación combinada: 50% órdenes armadas + 50% peso movido
                 const combinedScore = totalWarehouseKg > 0
-                    ? Math.round((dispatchShare * 0.5) + (weightShare * 0.5))
-                    : Math.round(dispatchShare);
+                    ? Number(((dispatchShare * 0.5) + (weightShare * 0.5)).toFixed(1))
+                    : Number(dispatchShare.toFixed(1));
 
                 return {
                     name,
@@ -1503,9 +1504,9 @@ function doGet(e) {
 
             const leader = stats[0];
             if (leader && (leader.count > 0 || leader.totalKg > 0)) {
-                badge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Líder (${targetWeekLabel}): ${leader.name} (${leader.pct}%)</span>`;
+                badge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Más participó (${targetWeekLabel}): ${leader.name} (${leader.pct}%)</span>`;
             } else {
-                badge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Líder (${targetWeekLabel}): Sin despachos</span>`;
+                badge.innerHTML = `<i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-600"></i><span>Más participó (${targetWeekLabel}): Sin despachos</span>`;
             }
 
             container.innerHTML = stats.map((op, index) => {
@@ -1525,11 +1526,14 @@ function doGet(e) {
                             <div class="flex items-center gap-2">
                                 <span class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold ${isTop ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-700'}">${index + 1}</span>
                                 <span class="font-semibold text-slate-800">${op.name}</span>
-                                ${isTop ? '<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Top Semana</span>' : ''}
+                                ${isTop ? '<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">1° Mayor Participación</span>' : ''}
                                 ${tonHourBadge}
                             </div>
-                            <div class="text-slate-600 font-medium">
-                                <strong class="text-slate-900">${op.pct}%</strong> part. <span class="text-slate-400">(${op.count} ped. [${op.dispatchPct}%] · ${weightLabel} [${op.weightPct}%] · prom. ${op.avgMin}m)</span>
+                            <div class="text-slate-600 font-medium text-right">
+                                <strong class="text-slate-900 text-sm">${op.pct}%</strong> <span class="text-[11px] font-semibold text-brand-700">part.</span>
+                                <div class="text-[11px] text-slate-500">
+                                    Órdenes: <strong class="text-slate-700">${op.count}</strong> (${op.dispatchPct}%) · Peso: <strong class="text-slate-700">${weightLabel}</strong> (${op.weightPct}%) · Prom: ${op.avgMin}m
+                                </div>
                             </div>
                         </div>
                         <div class="w-full bg-slate-200/70 h-2 rounded-full overflow-hidden">
