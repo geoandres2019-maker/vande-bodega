@@ -415,7 +415,7 @@
                                 <i data-lucide="bar-chart-3" class="w-5 h-5 text-brand-600"></i>
                                 Dashboard de Horas Pico (Lunes a Sábado): Pedidos y Peso por Hora
                             </h2>
-                            <p class="text-xs text-slate-500 mt-0.5">Cantidad de pedidos (Azul), Peso en Toneladas (Índigo) y Tiempo promedio en minutos (Línea)</p>
+                            <p class="text-xs text-slate-500 mt-0.5">Cantidad de pedidos (Azul), Peso en Toneladas (Índigo), <strong>Horas Pico en Rojo</strong> y Tiempo promedio (Línea)</p>
                         </div>
                         <button onclick="exportCSV()" class="self-start sm:self-auto flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors">
                             <i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar CSV
@@ -1723,6 +1723,15 @@ function doGet(e) {
             const y1Max = Math.ceil((maxAvgTime + 15) / 15) * 15;
             const pointColors = avgTimeData.map(val => val > TARGET_MAX_MINUTES ? '#ef4444' : '#f59e0b');
 
+            // Resaltar en rojo la barra pico de Pedidos y la barra pico de Peso (Toneladas)
+            const maxOrdersCount = Math.max(...countsData, 0);
+            const ordersBgColors = countsData.map(val => (maxOrdersCount > 0 && val === maxOrdersCount) ? 'rgba(220, 38, 38, 0.90)' : 'rgba(37, 99, 235, 0.85)');
+            const ordersHoverColors = countsData.map(val => (maxOrdersCount > 0 && val === maxOrdersCount) ? 'rgba(185, 28, 28, 1)' : 'rgba(29, 78, 216, 1)');
+
+            const maxWeightTon = Math.max(...weightTonData, 0);
+            const weightBgColors = weightTonData.map(val => (maxWeightTon > 0 && val === maxWeightTon) ? 'rgba(220, 38, 38, 0.90)' : 'rgba(79, 70, 229, 0.80)');
+            const weightHoverColors = weightTonData.map(val => (maxWeightTon > 0 && val === maxWeightTon) ? 'rgba(185, 28, 28, 1)' : 'rgba(67, 56, 202, 1)');
+
             if (peaksChartInstance) {
                 peaksChartInstance.destroy();
             }
@@ -1735,8 +1744,8 @@ function doGet(e) {
                         {
                             label: 'Cantidad de Pedidos',
                             data: countsData,
-                            backgroundColor: 'rgba(37, 99, 235, 0.85)',
-                            hoverBackgroundColor: 'rgba(29, 78, 216, 1)',
+                            backgroundColor: ordersBgColors,
+                            hoverBackgroundColor: ordersHoverColors,
                             borderRadius: 6,
                             yAxisID: 'y',
                             order: 2
@@ -1744,8 +1753,8 @@ function doGet(e) {
                         {
                             label: 'Peso Despachado (Ton)',
                             data: weightTonData,
-                            backgroundColor: 'rgba(79, 70, 229, 0.80)',
-                            hoverBackgroundColor: 'rgba(67, 56, 202, 1)',
+                            backgroundColor: weightBgColors,
+                            hoverBackgroundColor: weightHoverColors,
                             borderRadius: 6,
                             yAxisID: 'y2',
                             order: 3
