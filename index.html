@@ -634,8 +634,16 @@
             return isNaN(parsed.getTime()) ? new Date() : parsed;
         }
 
+        function normalizeWarehouse(wh) {
+            const s = String(wh || '').toUpperCase().trim();
+            if (s.includes('GR203')) return 'GR203';
+            if (s.includes('GR201')) return 'GR201';
+            if (s.includes('VD201')) return 'VD201';
+            return currentWarehouse;
+        }
+
         function getWarehouseDispatches() {
-            return allDispatches.filter(d => (d.warehouse || 'VD201') === currentWarehouse);
+            return allDispatches.filter(d => normalizeWarehouse(d.warehouse) === currentWarehouse);
         }
 
         function getActiveDispatches() {
@@ -1119,33 +1127,40 @@
             const icon = document.getElementById('sync-icon');
             if (icon) icon.classList.add('animate-spin');
             try {
-                const res = await fetch(webhookUrl);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (Array.isArray(data)) {
-                        allDispatches = data.map(rec => {
-                            const start = cleanTimeString(rec.startTime);
-                            const end = cleanTimeString(rec.endTime);
-                            const kg = parseLocaleNumber(rec.weightKg) || parseLocaleNumber(rec.weightLabel);
-                            return {
-                                ...rec,
-                                warehouse: rec.warehouse || currentWarehouse,
-                                channel: rec.channel || detectChannelFromNotes(rec.notes),
-                                startTime: start,
-                                endTime: end,
-                                hourSlot: parseInt(start.split(':')[0], 10) || 8,
-                                weightKg: kg,
-                                weightTon: Number((kg / 1000).toFixed(3)),
-                                synced: true
-                            };
-                        });
-                        localStorage.setItem('logitime_dispatches', JSON.stringify(allDispatches));
-                        refreshUI(true);
-                        if (notify) showToast(`Sincronizado (${allDispatches.length} registros).`, 'success');
-                    }
+                const separator = webhookUrl.includes('?') ? '&' : '?';
+                const res = await fetch(`${webhookUrl}${separator}t=${Date.now()}`, {
+                    method: 'GET',
+                    redirect: 'follow'
+                });
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
                 }
+                const data = await res.json();
+                if (!Array.isArray(data)) {
+                    throw new Error('La respuesta de Sheets no es una lista válida.');
+                }
+                allDispatches = data.map(rec => {
+                    const start = cleanTimeString(rec.startTime);
+                    const end = cleanTimeString(rec.endTime);
+                    const kg = parseLocaleNumber(rec.weightKg) || parseLocaleNumber(rec.weightLabel);
+                    return {
+                        ...rec,
+                        warehouse: normalizeWarehouse(rec.warehouse),
+                        channel: rec.channel || detectChannelFromNotes(rec.notes),
+                        startTime: start,
+                        endTime: end,
+                        hourSlot: parseInt(start.split(':')[0], 10) || 8,
+                        weightKg: kg,
+                        weightTon: Number((kg / 1000).toFixed(3)),
+                        synced: true
+                    };
+                });
+                localStorage.setItem('logitime_dispatches', JSON.stringify(allDispatches));
+                refreshUI(true);
+                if (notify) showToast(`Sincronizado (${allDispatches.length} registros).`, 'success');
             } catch (e) {
-                if (notify) showToast('Error al leer Google Sheets.', 'error');
+                console.error('Error al sincronizar con Google Sheets:', e);
+                if (notify) showToast(`Error al leer Google Sheets: ${e.message || 'Verifica permisos de Apps Script'}`, 'error');
             } finally {
                 if (icon) icon.classList.remove('animate-spin');
             }
