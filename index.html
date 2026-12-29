@@ -96,6 +96,13 @@
                     </select>
                 </div>
 
+                <!-- Fecha exacta (Meta por día) -->
+                <div class="flex items-center gap-1.5 bg-teal-50 border border-teal-200 px-2.5 py-1.5 rounded-xl" title="Filtrar todo el panel y la Meta por una fecha exacta">
+                    <i data-lucide="calendar-search" class="w-3.5 h-3.5 text-teal-700"></i>
+                    <input type="date" id="exact-date-filter" onchange="changeExactDateFilter(this.value)" class="bg-transparent text-xs font-bold text-teal-900 outline-none cursor-pointer">
+                    <button type="button" id="clear-exact-date-btn" onclick="changeExactDateFilter('')" class="hidden text-teal-700 hover:text-teal-950 font-bold text-xs leading-none px-0.5" title="Quitar fecha exacta">×</button>
+                </div>
+
                 <!-- Estado Sheets + Pendientes -->
                 <div id="sheets-status-badge" class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
                     <span class="w-2 h-2 rounded-full bg-amber-500"></span>
@@ -175,7 +182,7 @@
 
             <div id="kpi-daily-card" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between transition-colors">
                 <div class="flex items-start justify-between gap-2">
-                    <div>
+                    <div class="min-w-0">
                         <p id="kpi-daily-title" class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Meta Hoy (3 pers. · 08h-18h)</p>
                         <p id="kpi-daily-weight" class="text-lg font-bold text-slate-900 mt-0.5">0.00 / 7.50 Ton</p>
                     </div>
@@ -183,7 +190,11 @@
                         <i data-lucide="target" class="w-5 h-5"></i>
                     </div>
                 </div>
-                <div class="mt-2.5 space-y-1">
+                <div class="mt-2 flex items-center gap-1.5">
+                    <input type="date" id="meta-date-input" onchange="changeExactDateFilter(this.value)" class="flex-1 min-w-0 text-[11px] font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-teal-500" title="Revisar la meta de un día específico">
+                    <button type="button" onclick="changeExactDateFilter(todayIsoKey())" class="text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors shrink-0">Hoy</button>
+                </div>
+                <div class="mt-2 space-y-1">
                     <div class="w-full bg-slate-200/80 h-1.5 rounded-full overflow-hidden">
                         <div id="kpi-daily-bar" class="bg-brand-600 h-full transition-all duration-500" style="width: 0%"></div>
                     </div>
@@ -629,6 +640,7 @@ function doGet(e){
         let currentMonthFilter = 'ALL';
         let currentWeekFilter = 'ALL';
         let currentDayFilter = 'ALL';
+        let currentExactDateFilter = '';
         let rankingWeekFilter = 'CURRENT';
 
         let allDispatches = LS('logitime_dispatches_v2') || [];
@@ -739,7 +751,8 @@ function doGet(e){
                 const info = parseRecordDateInfo(d.date);
                 if (currentMonthFilter !== 'ALL' && info.monthKey !== currentMonthFilter) return false;
                 if (currentWeekFilter !== 'ALL' && info.mondayKey !== currentWeekFilter) return false;
-                if (currentDayFilter !== 'ALL' && String(info.dayOfWeek) !== String(currentDayFilter)) return false;
+                if (currentExactDateFilter && todayIsoKey(info.dateObj) !== currentExactDateFilter) return false;
+                if (!currentExactDateFilter && currentDayFilter !== 'ALL' && String(info.dayOfWeek) !== String(currentDayFilter)) return false;
                 return true;
             });
         }
@@ -794,6 +807,10 @@ function doGet(e){
             currentMonthFilter = 'ALL';
             currentWeekFilter = 'ALL';
             currentDayFilter = 'ALL';
+            currentExactDateFilter = '';
+            if (el('exact-date-filter')) el('exact-date-filter').value = '';
+            if (el('meta-date-input')) el('meta-date-input').value = todayIsoKey();
+            if (el('clear-exact-date-btn')) el('clear-exact-date-btn').classList.add('hidden');
             rankingWeekFilter = 'CURRENT';
             localStorage.setItem('logitime_current_warehouse', code);
             const wh = WAREHOUSES[code];
@@ -811,7 +828,25 @@ function doGet(e){
 
         function changeMonthFilter(v) { currentMonthFilter = v || 'ALL'; currentWeekFilter = 'ALL'; populateWeekSelector(); refreshUI(false); }
         function changeWeekFilter(v) { currentWeekFilter = v || 'ALL'; if (currentWeekFilter !== 'ALL') rankingWeekFilter = currentWeekFilter; refreshUI(false); }
-        function changeDayFilter(v) { currentDayFilter = String(v || 'ALL'); el('day-filter').value = currentDayFilter; refreshUI(false); }
+        function changeDayFilter(v) {
+            currentExactDateFilter = '';
+            if (el('exact-date-filter')) el('exact-date-filter').value = '';
+            if (el('clear-exact-date-btn')) el('clear-exact-date-btn').classList.add('hidden');
+            currentDayFilter = String(v || 'ALL');
+            el('day-filter').value = currentDayFilter;
+            refreshUI(false);
+        }
+        function changeExactDateFilter(dateIso) {
+            currentExactDateFilter = String(dateIso || '').trim();
+            if (el('exact-date-filter')) el('exact-date-filter').value = currentExactDateFilter;
+            if (el('meta-date-input')) el('meta-date-input').value = currentExactDateFilter || todayIsoKey();
+            if (el('clear-exact-date-btn')) el('clear-exact-date-btn').classList.toggle('hidden', !currentExactDateFilter);
+            if (currentExactDateFilter) {
+                currentDayFilter = 'ALL';
+                if (el('day-filter')) el('day-filter').value = 'ALL';
+            }
+            refreshUI(false);
+        }
         function changeRankingWeek(v) { rankingWeekFilter = String(v || 'CURRENT'); renderOperatorRanking(); }
 
         function switchMode(mode) {
@@ -1177,14 +1212,25 @@ function doGet(e){
         function updateDailyGoalKPI() {
             const staffCount = presentes().length;
             const dailyTargetTon = staffCount * DAILY_TON_PER_PERSON;
-            el('kpi-daily-title').textContent = `Meta Hoy (${staffCount} pers. · 08h-18h)`;
             const todayKey = todayIsoKey();
-            const todayKg = allDispatches.filter(d => d.status !== 'Anulado' && (d.warehouse || 'GENERAL') === currentWarehouse && todayIsoKey(parseRecordDateInfo(d.date).dateObj) === todayKey).reduce((a, b) => a + (b.weightKg || 0), 0);
-            const todayTon = todayKg / 1000;
-            const pctRaw = dailyTargetTon ? (todayTon / dailyTargetTon) * 100 : 0;
-            el('kpi-daily-weight').textContent = `${todayTon.toFixed(2)} / ${dailyTargetTon.toFixed(2)} Ton`;
+            const targetKey = currentExactDateFilter || todayKey;
+            const isToday = targetKey === todayKey;
+            const [y, m, d] = targetKey.split('-');
+            const labelFecha = isToday ? 'Meta Hoy' : `Meta ${d}/${m}/${y}`;
+            el('kpi-daily-title').textContent = `${labelFecha} (${staffCount} pers. · 08h-18h)`;
+            if (el('meta-date-input') && el('meta-date-input').value !== targetKey) {
+                el('meta-date-input').value = targetKey;
+            }
+            const dayItems = allDispatches.filter(rec => rec.status !== 'Anulado' && (rec.warehouse || 'GENERAL') === currentWarehouse && todayIsoKey(parseRecordDateInfo(rec.date).dateObj) === targetKey);
+            const dayKg = dayItems.reduce((a, b) => a + (b.weightKg || 0), 0);
+            const dayTon = dayKg / 1000;
+            const pctRaw = dailyTargetTon ? (dayTon / dailyTargetTon) * 100 : 0;
+            el('kpi-daily-weight').textContent = `${dayTon.toFixed(2)} / ${dailyTargetTon.toFixed(2)} Ton`;
             el('kpi-daily-bar').style.width = `${Math.min(pctRaw, 100)}%`;
-            el('kpi-daily-status').textContent = `${Math.round(pctRaw)}% de ${dailyTargetTon.toFixed(2)} Ton (${staffCount} pers.)`;
+            el('kpi-daily-bar').className = pctRaw >= 100
+                ? 'bg-emerald-500 h-full transition-all duration-500'
+                : (pctRaw >= 60 ? 'bg-brand-600 h-full transition-all duration-500' : 'bg-amber-500 h-full transition-all duration-500');
+            el('kpi-daily-status').textContent = `${Math.round(pctRaw)}% de ${dailyTargetTon.toFixed(2)} Ton · ${dayItems.length} mov.`;
         }
 
         function updateKPIs() {
